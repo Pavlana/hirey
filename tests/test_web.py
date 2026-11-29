@@ -284,7 +284,7 @@ GLOBEX = "lever:globex-labs:abc"  # score 8, Remote, not listed by getjo since 1
 WONKA = "ashby:wonka-systems:w2"  # score 7, London / Remote, expires on 24 Jan
 OSCORP = "greenhouse:oscorp-ai:42"  # closed_at set
 PIED = "lever:pied-piper:pp7"  # expires_at passed
-NEW_OFFERS = ["Wonka Systems", "Initech Cloud", "Globex Labs"]  # newest day first
+NEW_OFFERS = ["Wonka Systems", "Hooli Data", "Initech Cloud", "Globex Labs"]  # newest day first, 6+ (getjo.LIST_MIN)
 
 
 def job_url(job_id: str, view: str = "offers") -> str:
@@ -309,12 +309,12 @@ class OffersViewTest(WebTestCase):
         return [cell.split(">", 1)[1].split("</a>", 1)[0] for cell in table.split("<td><a href=")[1:]]
 
     def test_lists_open_untracked_offers_newest_first(self) -> None:
-        self.assertEqual(self.companies(), NEW_OFFERS)  # not Acme (tracked), Hooli (6), Oscorp (closed), Pied Piper (expired)
+        self.assertEqual(self.companies(), NEW_OFFERS)  # not Acme (tracked), Oscorp (closed), Pied Piper (expired)
         body = self.get("/?view=offers")[2]
-        self.assertIn('data-view="offers" aria-current="true">New offers <span class="count">3</span></a>', body)
+        self.assertIn('data-view="offers" aria-current="true">New offers <span class="count">4</span></a>', body)
         self.assertIn('data-view="pipeline">Pipeline <span class="count">6</span></a>', body)
-        self.assertIn('<span class="nav-count" title="New offers">3</span>', body)
-        self.assertIn("6 open · 2 closed · 3 new offers", body)
+        self.assertIn('<span class="nav-count" title="New offers">4</span>', body)
+        self.assertIn("6 open · 2 closed · 4 new offers", body)
         head = body[body.index('<table id="offer-list">'):body.index("</thead>")]
         self.assertEqual([c.split(">", 1)[1].split("<", 1)[0] for c in head.split("<th scope")[1:]],
                          ["", "Score", "Company", "Role", "Location"])  # the tick column first
@@ -332,13 +332,14 @@ class OffersViewTest(WebTestCase):
         cases = {
             "": NEW_OFFERS,
             "&score=8": ["Globex Labs"],
-            "&score=6": ["Wonka Systems", "Hooli Data", "Initech Cloud", "Globex Labs"],
+            "&score=7": ["Wonka Systems", "Initech Cloud", "Globex Labs"],
+            "&score=6": NEW_OFFERS,  # the default
             "&q=GLOB": ["Globex Labs"],
             "&q=devops": ["Initech Cloud"],  # the role
-            "&loc=london": ["Wonka Systems"],
+            "&loc=london": ["Wonka Systems", "Hooli Data"],
             "&loc=remote": ["Wonka Systems", "Globex Labs"],
             "&loc=other": ["Initech Cloud"],
-            "&loc=london&loc=other": ["Wonka Systems", "Initech Cloud"],
+            "&loc=london&loc=other": ["Wonka Systems", "Hooli Data", "Initech Cloud"],
             "&score=abc&loc=mars": NEW_OFFERS,  # bad values: defaults
             "&score=99": NEW_OFFERS,
         }
@@ -349,9 +350,9 @@ class OffersViewTest(WebTestCase):
     def test_count_follows_the_minimum_score_only(self) -> None:
         self.assertIn('New offers <span class="count">1</span>', self.get("/?view=offers&score=8")[2])
         body = self.get("/?view=offers&q=globex&loc=london")[2]
-        self.assertIn('New offers <span class="count">3</span>', body)
+        self.assertIn('New offers <span class="count">4</span>', body)
         self.assertIn("Nothing matches these filters.", body)
-        self.assertIn('<span class="nav-count" title="New offers">3</span>', self.get("/stats")[2])
+        self.assertIn('<span class="nav-count" title="New offers">4</span>', self.get("/stats")[2])
 
     def test_filter_form_keeps_values(self) -> None:
         body = self.get("/?view=offers&score=8&q=%3Cb%3E&loc=remote")[2]
@@ -785,11 +786,11 @@ class LandingPageTest(WebTestCase):
         nav = body[body.index('<nav aria-label="Pages">'):body.index("</nav>", body.index('<nav aria-label="Pages">'))]
         self.assertEqual([n.split("</span>")[0] for n in nav.split("<span>")[1:]], ["Applications", "Learn", "Evals", "Pipeline stats"])
         self.assertIn('<a href="/" aria-current="page">', nav)
-        self.assertIn('<span class="nav-count" title="New offers">3</span>', nav)
+        self.assertIn('<span class="nav-count" title="New offers">4</span>', nav)
         self.assertIn("<title>Applications · Hirey</title>", body)
         switch = body[body.index('class="view-switch"'):body.index("</nav>", body.index('class="view-switch"'))]
         self.assertIn('href="/" data-view="pipeline" aria-current="true">Pipeline <span class="count">6</span>', switch)
-        self.assertIn('href="/?view=offers" data-view="offers">New offers <span class="count">3</span>', switch)
+        self.assertIn('href="/?view=offers" data-view="offers">New offers <span class="count">4</span>', switch)
         self.assertIn('<table id="app-list">', body)
         self.assertNotIn('id="offer-list"', body)
         dash = self.get("/stats")[2]

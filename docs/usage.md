@@ -81,7 +81,7 @@ gitignored.
 
 | Skill      | CLI                                                                 | What it does |
 |------------|---------------------------------------------------------------------|--------------|
-| `/today`   | `python -m prep.cli today [--threshold 7] [--limit 15]`              | Applications moved to No response, pending agent work, job briefs, thread and draft messages, Learn Assistant messages, Learn cards done and to do, tasks due or overdue, new getjo matches |
+| `/today`   | `python -m prep.cli today [--threshold 6] [--limit 15]`              | Applications moved to No response, pending agent work, job briefs, thread and draft messages, Learn Assistant messages, Learn cards done and to do, tasks due or overdue, new getjo matches |
 |            | `python -m prep.cli queue`                                           | Read-only: counts and ids of queued agent work, briefs and waiting messages, and which worker owns them (used by the SessionStart hook) |
 | `/applied` | `python -m prep.cli applied --job-id ID \| --url URL \| --company C --role R [--status to_apply] [--date D]` | Record an application (applied today, or Interested with `--status to_apply`), linked to getjo when it matches; adds its first tasks |
 |            | `python -m prep.cli apps [--status S]`                               | List applications |

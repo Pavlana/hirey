@@ -23,13 +23,20 @@ class GetjoReadOnlyTest(unittest.TestCase):
     def test_matches_threshold_and_order(self) -> None:
         found = getjo.matches(self.conn, now=NOW)
         self.assertEqual([j["id"] for j in found], [
-            "ashby:wonka-systems:w2", "ashby:initech-cloud:x1", "lever:globex-labs:abc", "greenhouse:acme-rockets:1001",
-        ])  # not the closed Oscorp job nor the expired Pied Piper one
+            "ashby:wonka-systems:w2", "workable:hooli-data:77", "ashby:initech-cloud:x1", "lever:globex-labs:abc",
+            "greenhouse:acme-rockets:1001",
+        ])  # every job at READ_FLOOR or more: not the closed Oscorp job nor the expired Pied Piper one
         self.assertNotIn("description", found[0])
         self.assertEqual(set(found[0]) - set(getjo.BASE_COLUMNS), set(getjo.STATE_COLUMNS))
         later = [j["id"] for j in getjo.matches(self.conn, now="2026-01-24T00:00:00Z")]
         self.assertNotIn("ashby:wonka-systems:w2", later, "expires_at reached: expired")
         self.assertIn("ashby:wonka-systems:w2", [j["id"] for j in getjo.matches(self.conn, now="2026-01-23T23:59:59Z")])
+
+    def test_cut_offs(self) -> None:
+        self.assertEqual((getjo.READ_FLOOR, getjo.LIST_MIN, getjo.STRONG), (5, 6, 7))
+        self.assertNotIn("workable:hooli-data:77", [j["id"] for j in getjo.matches(self.conn, threshold=getjo.STRONG, now=NOW)])
+        stats = {s["source"]: s for s in getjo.source_stats(self.conn, set())}
+        self.assertEqual(stats["workable"]["strong"], 0)  # Hooli's 6 is not strong (STRONG, the default)
 
     def test_matches_excludes_linked_and_respects_threshold(self) -> None:
         found = getjo.matches(self.conn, {"lever:globex-labs:abc"}, threshold=8, now=NOW)

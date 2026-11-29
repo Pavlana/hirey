@@ -19,7 +19,10 @@ import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-DEFAULT_THRESHOLD = 7
+# Score cut-offs (getjo scores 0-10). getjo sends jobs scored 5+ to Telegram; Hirey:
+READ_FLOOR = 5  # reads every job scored this or more (the Top 5's fill-in pool)
+LIST_MIN = 6    # New offers' default score filter, `today`'s new matches and the Top 5's first choice
+STRONG = 7      # Pipeline stats' "Strong (7+)" column
 EXPIRES_SOON_DAYS = 7  # "expires in N days" shows from this many days before expires_at
 
 # Columns returned to callers. The description is left out: it is long and not needed.
@@ -121,7 +124,7 @@ def find_by_company_role(conn: sqlite3.Connection, company: str, role: str) -> l
 def matches(
     conn: sqlite3.Connection,
     exclude_ids: set[str] = frozenset(),
-    threshold: int = DEFAULT_THRESHOLD,
+    threshold: int = READ_FLOOR,
     limit: int | None = None,
     now: str | None = None,
 ) -> list[dict]:
@@ -144,7 +147,7 @@ def matches(
 
 
 def source_stats(conn: sqlite3.Connection, applied_ids: set[str],
-                 threshold: int = DEFAULT_THRESHOLD) -> list[dict]:
+                 threshold: int = STRONG) -> list[dict]:
     """Per job board (getjo's source): jobs seen, average score of the scored ones (None if none),
     strong matches (score >= threshold) and how many of `applied_ids` (getjo ids of applications
     sent) came from it. Most strong matches first."""

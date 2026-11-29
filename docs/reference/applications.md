@@ -9,6 +9,7 @@ all this are in [dashboard.md](dashboard.md); the tables are in [database.md](da
 ## Contents
 
 - [Matches from getjo](#matches-from-getjo)
+  - [Score cut-offs](#score-cut-offs)
 - [Open and closed jobs](#open-and-closed-jobs)
 - [Recording an application](#recording-an-application)
 - [New offers triage](#new-offers-triage)
@@ -30,9 +31,22 @@ all this are in [dashboard.md](dashboard.md); the tables are in [database.md](da
 - getjo stores each job once in its `jobs` table with a score from 1 to 10.
 - Hirey opens getjo's database read-only (`mode=ro`) on every request that needs it. It never writes
   to it and never imports getjo code; the `jobs` table shape is the only contract.
-- A **match** is a job scored at or above a threshold (7 by default) whose id is neither in
+- A **match** is a job scored at or above a threshold whose id is neither in
   `applications.getjo_job_id` nor in `job_decisions` (`db.excluded_job_ids`). Unscored jobs never pass.
 - `getjo.matches` feeds New offers, `/today` and the counts.
+
+### Score cut-offs
+
+Three named cut-offs in `prep/getjo.py`, each used from that one place (getjo itself sends jobs scored
+5 or more to Telegram):
+
+| Cut-off | Score | Used for |
+| --- | --- | --- |
+| `getjo.READ_FLOOR` | 5 | every job Hirey reads; the Top 5's fill-in pool ([search.md](search.md#the-weeks-picks)) |
+| `getjo.LIST_MIN` | 6 | New offers' default `score` filter, its counts, `/today`'s new matches, the Top 5's first choice |
+| `getjo.STRONG` | 7 | Pipeline stats' "Strong (7+)" column per job board ([metrics.md](metrics.md)) |
+
+New offers' score filter still goes down to 1 by hand ([dashboard.md](dashboard.md#applications-page-new-offers-view)).
 
 ## Open and closed jobs
 
@@ -327,7 +341,7 @@ The order is fixed (`db.review_tasks`, `db.REVIEW_GROUPS`):
 2. lists the applications it moved in the last 7 days (from their `auto:` history rows, so a move
    already made by the dashboard still shows);
 3. lists the open tasks due today or earlier with their application;
-4. opens getjo's database read-only and lists matches scored 7 or more, leaving out closed and expired
+4. opens getjo's database read-only and lists matches scored 6 or more (`getjo.LIST_MIN`), leaving out closed and expired
    jobs and flagging the rest "may be closed" or "expires in N days";
 5. adds the queue lines (research, thread messages, drafts, job briefs, Learn messages; see
    [assistants.md](assistants.md#picking-up-queued-work)) and "Learn: X done, Y to do"

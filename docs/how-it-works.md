@@ -110,7 +110,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    match["getjo job<br/>score 7 or more"] --> gate{"Gate: criteria file<br/>plain code, then the Research worker's screen"}
+    match["getjo job<br/>score 6 or more, 5s fill empty slots"] --> gate{"Gate: criteria file<br/>plain code, then the Research worker's screen"}
     gate -->|"passed, ranked"| offers["Top 5 this week<br/>then More"]
     gate -->|"interview style unknown"| held["Held<br/>one click per company"]
     gate -->|"failed"| filtered["Filtered out, folded"]

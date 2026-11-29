@@ -19,9 +19,12 @@ class TodayTest(IsolatedTestCase):
         self.assertEqual(code, 0)
         self.assertIn("Tasks due today or overdue (0)", out)
         self.assertNotIn("No response", out)
-        self.assertIn("matches ≥7 not yet applied or skipped, closed and expired left out (3)", out)
+        self.assertIn("matches ≥6 not yet applied or skipped, closed and expired left out (4)", out)
         self.assertIn("Initech Cloud — DevOps Engineer", out)
-        self.assertNotIn("Hooli Data", out)  # score 6
+        self.assertIn("Hooli Data", out)  # score 6: getjo.LIST_MIN
+        _, out, _ = self.run_cli("today", "--threshold", "7")
+        self.assertIn("matches ≥7 not yet applied or skipped, closed and expired left out (3)", out)
+        self.assertNotIn("Hooli Data", out)
 
     def test_overdue_tasks_and_linked_matches(self) -> None:
         with closing(db.connect(self.prep_db)) as conn:
@@ -37,13 +40,13 @@ class TodayTest(IsolatedTestCase):
         self.assertNotIn("Future task", out)
         self.assertIn("(2)", out)
         self.assertNotIn("greenhouse:acme-rockets:1001", out)
-        self.assertIn("and 1 more", out)
+        self.assertIn("and 2 more", out)
 
     def test_skipped_jobs_not_listed(self) -> None:
         with closing(db.connect(self.prep_db)) as conn:
             db.record_decision(conn, {"id": "ashby:initech-cloud:x1", "company": "Initech Cloud"}, "skipped", "location")
         _, out, _ = self.run_cli("today")
-        self.assertIn("(2)", out)
+        self.assertIn("(3)", out)
         self.assertNotIn("Initech Cloud", out)
 
     def test_without_getjo(self) -> None:

@@ -16,6 +16,8 @@ from tests.test_web import HOST, TODAY
 EXAMPLE = REPO_ROOT / "criteria.example.md"
 INITRODE = "ashby:initrode-ai:a1"
 STERLING = "ashby:sterling-labs:s7"
+PEMBERTON = "ashby:pemberton-labs:p14"  # scored 5, passes: fills a slot only when too few 6+ jobs pass
+COGSWELL = "ashby:cogswell-cloud:c6"  # scored 7, passes, the sixth in rank (More with 5 slots)
 
 
 def crit() -> criteria.Criteria:
@@ -148,6 +150,66 @@ class BoardTest(IsolatedTestCase):
         found = self.board(n=10)
         self.assertEqual(found["held"], [])
         self.assertIn(STERLING, [p["getjo_job_id"] for p in found["picks"]])
+
+    def test_enough_6_plus_jobs_no_5_shown(self) -> None:
+        found = self.board()
+        self.assertNotIn(PEMBERTON, [p["getjo_job_id"] for p in found["picks"]])
+        self.assertFalse(any(p["fallback"] for p in found["picks"]))
+        shown = found["more"] + found["held"] + found["screening"] + found["failed"]
+        self.assertNotIn(PEMBERTON, [r["job"]["id"] for r in shown])  # 5s stay out of the other lists too
+        self.assertEqual(found["reserve"], [])
+
+    def test_too_few_6_plus_jobs_5s_fill_in(self) -> None:
+        found = self.board(n=7)  # six 6+ jobs pass
+        ids = [p["getjo_job_id"] for p in found["picks"]]
+        self.assertEqual(ids[-1], PEMBERTON)  # after every 6+ job
+        self.assertEqual([p["fallback"] for p in found["picks"]], [False] * 6 + [True])
+        self.assertEqual(found["more"], [])
+
+    def test_no_6_plus_jobs(self) -> None:
+        self.jobs = [{**j, "score": 5} for j in self.jobs]
+        with closing(db.connect(self.prep_db)) as conn:
+            conn.execute("DELETE FROM top_picks")  # the example's earlier picks
+            conn.commit()
+        found = self.board()
+        self.assertEqual(len(found["picks"]), 5)
+        self.assertTrue(all(p["fallback"] for p in found["picks"]))
+        self.assertEqual(found["more"] + found["held"] + found["screening"] + found["failed"], [])
+
+    def test_a_5_gives_its_slot_to_a_6_plus_job_that_passes_later(self) -> None:
+        first = self.board(n=7)
+        self.assertIn(PEMBERTON, [p["getjo_job_id"] for p in first["picks"]])
+        with closing(db.connect(self.prep_db)) as conn:  # Sterling Labs (8 and 7) now passes
+            db.save_company_check(conn, "Sterling Labs", {"interviews": "yes"}, "user")
+        later = self.board(n=7)
+        ids = [p["getjo_job_id"] for p in later["picks"]]
+        self.assertNotIn(PEMBERTON, ids)
+        self.assertIn(STERLING, ids)
+        self.assertFalse(any(p["fallback"] for p in later["picks"]))
+        self.assertEqual(len(later["more"]), 1)  # the other Sterling job: no slot, and no 5 in one
+
+    def test_a_5_acted_on_stays_for_the_week(self) -> None:
+        self.board(n=7)
+        with closing(db.connect(self.prep_db)) as conn:
+            db.record_decision(conn, {"id": PEMBERTON, "company": "Pemberton Labs"}, "skipped", "location")
+            db.save_company_check(conn, "Sterling Labs", {"interviews": "yes"}, "user")
+        self.jobs = [j for j in self.jobs if j["id"] != PEMBERTON]
+        found = self.board(n=7)
+        pick = next(p for p in found["picks"] if p["getjo_job_id"] == PEMBERTON)
+        self.assertEqual((pick["outcome"], pick["fallback"]), ("skipped", True))
+
+    def test_reserve_5s_screened_only_while_6_plus_jobs_cannot_fill(self) -> None:
+        with closing(db.connect(self.prep_db)) as conn:
+            conn.execute("DELETE FROM job_screens WHERE getjo_job_id = ?", (PEMBERTON,))
+            conn.commit()
+        self.assertEqual(self.board()["reserve"], [])
+        self.assertEqual(self.board(n=10)["reserve"], [PEMBERTON])
+
+    def test_is_fallback(self) -> None:
+        self.assertTrue(search.is_fallback("x:y:1", 5))
+        self.assertFalse(search.is_fallback("x:y:1", 6))
+        self.assertFalse(search.is_fallback("x:y:1", None))
+        self.assertFalse(search.is_fallback(db.invite_job_id(3), 4))  # an invitation's score is its CV fit
 
     def test_pick_stats(self) -> None:
         self.board()
@@ -297,11 +359,26 @@ class TopViewWebTest(IsolatedTestCase):
         self.assertIn("Sterling Labs (2)", body)
         self.assertIn("More (1)", body)
         self.assertIn("Filtered out (5)", body)  # with example.json's Initech Cloud (Manchester)
-        self.assertIn("Screening: 2 jobs", body)
+        self.assertIn("Screening: 3 jobs", body)  # with example.json's Hooli Data (6, no screen)
+        self.assertNotIn("Pemberton Labs", body)  # a 5: five 6+ jobs pass, so it does not fill in
+        self.assertNotIn("filled in", body)
         self.assertLess(body.index("Initrode AI"), body.index("Held: checking interviews"))
         # All offers and filters show the plain list
         self.assertNotIn("Top 5 this week", self.get("/?view=offers&all=1"))
         self.assertNotIn("Top 5 this week", self.get("/?view=offers&q=sterling"))
+
+    def test_filled_in_pick_and_top_cli(self) -> None:
+        with mock.patch.dict(os.environ, {"PREP_TOP_PER_WEEK": "7"}):
+            self.settings = load_settings()
+            body = self.get("/?view=offers")
+            row = body[body.index(f'data-job="{PEMBERTON}"'):]
+            self.assertIn("· filled in</small>", row[:row.index("</tr>")])
+            self.assertEqual(body.count("· filled in</small>"), 1)
+            with mock.patch("prep.db.today_iso", return_value=TODAY):
+                code, out, _ = self.run_cli("top")
+        self.assertEqual(code, 0)
+        self.assertIn("Pemberton Labs — Senior AI Engineer [5 · filled in]", out)
+        self.assertEqual(out.count("filled in"), 1)
 
     def test_screens_queued_for_candidates_plain_code_does_not_fail(self) -> None:
         self.get("/?view=offers")
