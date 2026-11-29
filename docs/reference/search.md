@@ -144,8 +144,8 @@ offers lists every match.
 - Each view fills the week up to `top_per_week` (default 5) from the ranked passed jobs scored 6 or
   more (`getjo.LIST_MIN`; `search.pick_week`; [score cut-offs](applications.md#score-cut-offs)).
 - Only when fewer than `top_per_week` of those pass do passed jobs scored 5 (`getjo.READ_FLOOR`) fill
-  the empty slots, ranked the same way, after every 6+ job (`search.is_fallback`). Such a pick shows its
-  score as "5 · filled in" (`prep.cli top`: "[5 · filled in]"). When 6+ jobs fill every slot, no 5 shows.
+  the empty slots, ranked the same way, after every 6+ job (`search.is_fallback`). Such a pick shows "filled
+  in" under its score (`prep.cli top`: "[5 · filled in]"). When 6+ jobs fill every slot, no 5 shows.
 - A 5 not acted on gives its slot back as soon as a 6+ job passes and has no slot (the last-ranked 5
   first), so no 5 shows while a passed 6+ job is left out. A 5 the user acted on stays for the week, like
   every acted-on pick.

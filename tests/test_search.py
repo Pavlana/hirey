@@ -372,8 +372,8 @@ class TopViewWebTest(IsolatedTestCase):
             self.settings = load_settings()
             body = self.get("/?view=offers")
             row = body[body.index(f'data-job="{PEMBERTON}"'):]
-            self.assertIn("· filled in</small>", row[:row.index("</tr>")])
-            self.assertEqual(body.count("· filled in</small>"), 1)
+            self.assertIn(">filled in</small>", row[:row.index("</tr>")])
+            self.assertEqual(body.count(">filled in</small>"), 1)
             with mock.patch("prep.db.today_iso", return_value=TODAY):
                 code, out, _ = self.run_cli("top")
         self.assertEqual(code, 0)

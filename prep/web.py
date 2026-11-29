@@ -2235,7 +2235,7 @@ def _offer_list(rows: list[tuple[dict, dict | None]], f: dict, found: dict, now:
                     f'<input type="hidden" name="job_id" value="{h(job["id"])}"><input type="hidden" name="return" value="{h(here)}">'
                     + _button("Undo skip", "ghost", "sm") + "</form>")
         score = _score_badge(job["score"]) + (  # a 5 filling a slot 6+ jobs left empty
-            '<small class="muted filled-in" title="Too few jobs scored 6+ passed the criteria"> · filled in</small>'
+            '<small class="muted filled-in" title="Too few jobs scored 6+ passed the criteria">filled in</small>'
             if search.is_fallback(job["id"], job.get("score")) else "")
         cells = (_sel_tick(f, key, f'{job["company"]} — {job["title"]}'), score,
                  f'<a href="{h(href)}">{h(job["company"])}</a>', role, *last)
@@ -2746,7 +2746,7 @@ def _top_rows(items: list[tuple[dict, str, str]], f: dict, now: str, stale_days:
                 + (f'<span class="why">{h(why)}</span>' if why else "")
                 + (f'<span class="chips">{chips}</span>' if chips else ""))
         score = _score_badge(job["score"]) + (  # a 5 filling a slot 6+ jobs left empty
-            '<small class="muted filled-in" title="Too few jobs scored 6+ passed the criteria"> · filled in</small>'
+            '<small class="muted filled-in" title="Too few jobs scored 6+ passed the criteria">filled in</small>'
             if search.is_fallback(job["id"], job.get("score")) else "")
         cells = (_sel_tick(f, key, f'{job["company"]} — {job["title"]}'), score,
                  f'<a href="{h(href)}">{h(job["company"])}</a>', role, last)
