@@ -326,7 +326,7 @@ The repository is public (on GitHub as Hirey); personal data stays local.
 - Personal files are gitignored and live in `private_dir`: `cv.md`, `cv-facts.md`, `cv-history/`,
   `cv-tailored/`, `companies/`, `fit/`, `notes/`, `sessions/`, `learn/`, `stories.md`, `gaps.md`,
   `design-cases.md`, `mock-interview-kit.md`, `*.docx`, `*.xlsx`, `*.pdf`, databases,
-  `config/settings.toml`, `.env` and `.claude/skills/board/`. `prep/privacy.py` holds the list;
+  `config/settings.toml`, `.env`, `.claude/skills/board/` and `CLAUDE.local.md`. `prep/privacy.py` holds the list;
   committed templates use the `.example` suffix.
 - Pay is stored only in the local database: in `applications.pay`, and in agent-thread messages
   as pasted. It never goes into committed files, fixtures, logs, commit messages, the dev3 ping
@@ -354,6 +354,25 @@ chmod +x "$(git rev-parse --git-path hooks)/pre-commit"
 
 Run the check by hand with `python -m prep.privacy` (tracked files) or
 `python -m prep.privacy --staged`.
+
+### Claude Code hooks
+
+`.claude/settings.json` registers a PreToolUse hook, `scripts/claude_privacy_hook.py`, for agent
+shell commands. Before `git commit` it runs `python -m prep.privacy --staged`, so a commit with
+`--no-verify` is still checked. Before `git push`, `dev3 pr create` or `gh pr create` it runs
+`python -m prep.privacy` on every tracked file. A failed check blocks the command and shows the
+agent the files to unstage. Other commands pass untouched.
+
+### Personal working preferences
+
+`CLAUDE.local.md` in the main checkout holds personal preferences for the coding agents. It is
+gitignored and on the privacy list. Claude Code loads it next to `CLAUDE.md`. A dev3 setup script
+in `.dev3/config.local.json` links it into each new worktree:
+
+```bash
+main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+[ -f "$main/CLAUDE.local.md" ] && [ ! -e CLAUDE.local.md ] && ln -s "$main/CLAUDE.local.md" CLAUDE.local.md
+```
 
 ## Docs
 

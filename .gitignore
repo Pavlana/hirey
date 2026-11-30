@@ -44,3 +44,7 @@ config/settings.toml
 
 # Facts bank (true facts not in cv.md; template: cv-facts.example.md)
 cv-facts.md
+
+# Personal working preferences for Claude Code (linked into each worktree by the dev3 setup script)
+CLAUDE.local.md
+.dev3/config.local.json
