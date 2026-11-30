@@ -297,6 +297,7 @@ tr.no-results td { text-align: center; color: var(--text-muted); padding: var(--
 .badge.overdue, .badge.due-today { font-family: var(--mono); font-size: 12px; text-transform: none; }
 .badge.overdue::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px rgba(0, 0, 0, .25); }
 .score .badge { min-width: 30px; justify-content: center; font-variant-numeric: tabular-nums; }
+.filled-in { display: block; margin-top: 2px; font-size: 11px; line-height: 1.2; white-space: nowrap; }
 
 /* --- buttons and forms -------------------------------------------------------- */
 input, select, textarea, button { font: inherit; color: var(--text); }

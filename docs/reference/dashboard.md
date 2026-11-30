@@ -292,7 +292,8 @@ are shared with the Pipeline view.
 - Each row: its ☐ tick, score, company (a link to the offer panel), role with the chips (closed, may be
   closed, expires in N days) and location. The whole row opens the panel.
 - The switch's count and the nav count are the open new offers at the score in effect, ignoring
-  location and search (default 7, as `/today`).
+  location and search (default 6, `getjo.LIST_MIN`, as `/today`;
+  [score cut-offs](applications.md#score-cut-offs)).
 - If getjo's database is missing or unreadable, a message shows instead of the list; the pipeline
   still works.
 
@@ -300,7 +301,7 @@ are shared with the Pipeline view.
 
 | Parameter | Effect |
 | --- | --- |
-| `score` | 1–10, default 7; unscored jobs never pass |
+| `score` | 1–10, default 6 (`getjo.LIST_MIN`); 5 shows the jobs scored 5 too; unscored jobs never pass |
 | `loc` | repeatable: london, remote, other (`getjo.location_tags`) |
 | `q` | company or role, case-insensitive substring |
 | `skipped=1` | Show skipped / Hide skipped |

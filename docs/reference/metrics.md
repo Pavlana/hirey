@@ -33,7 +33,8 @@ tokens and dollars) was removed, and the Evals page shows no cost ([evals.md](ev
 - tiles: sent, response rate (with a warning), interviews, offers, versions per sent CV;
 - applications per week: 12 weeks, with a target line (`weekly_target`), full width;
 - the four-step funnel (`stats.stage_funnel`);
-- job boards (`web.boards_table`: `getjo.source_stats` over the read-only getjo database);
+- job boards (`web.boards_table`: `getjo.source_stats` over the read-only getjo database): jobs seen,
+  average score, Strong (scored 7 or more, `getjo.STRONG`) and applications sent;
 - Top 5: how many were applied to (`web.top_picks_card`, `search.pick_stats`).
 
 Charts are server-rendered SVG from `prep/charts.py` ([dashboard.md](dashboard.md)).

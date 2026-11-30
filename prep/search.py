@@ -2,7 +2,7 @@
 
 Plain code where the answer is plain, the agent where it needs judgement:
 
-    candidates (getjo: open, untracked, undecided, score 7+; later other sources, same job dict)
+    candidates (getjo: open, untracked, undecided, score 5+ (getjo.READ_FLOOR); later other sources, same job dict)
         -> plain gates: company and sector (company_checks), interviews (company_checks), location, level
            words in the title
         -> agent gates (job_screens, written with the job brief): role family, level from the ad, location
@@ -10,7 +10,11 @@ Plain code where the answer is plain, the agent where it needs judgement:
            team size is never a gate (criteria.NOT_GATES): the job's panel shows it as a red flag or a question
         -> state: failed (a gate says no) · screening (no screen yet) · held (interview style unknown) · passed
         -> passed jobs ranked by the criteria's order, each with one "why" line
-        -> the week's picks (top_picks): the first `top_per_week` passed jobs, kept for the week
+        -> the week's picks (top_picks): the first `top_per_week` passed jobs scored 6+ (getjo.LIST_MIN), kept for
+           the week; only when too few pass do passed 5s fill the empty slots ("filled in", is_fallback). A 5
+           not acted on gives its slot back as soon as a 6+ job passes, so no 5 shows while a passed 6+ job is
+           left out (one acted on stays, like every acted-on pick). The 5s are screened only while the 6+ jobs
+           cannot fill the week (board's `reserve`), and are left out of More, Held, Screening and Filtered out.
 
 A job dict needs id, company, title, location, score, posted_at, first_seen; `origin` says where it came
 from ("getjo", the default: getjo polls the watch list, so its companies pass the company gate unless a
@@ -26,7 +30,7 @@ import re
 import sqlite3
 from datetime import date, timedelta
 
-from prep import db
+from prep import db, getjo
 from prep.criteria import Criteria
 
 STATES = ("failed", "screening", "held", "passed")
@@ -194,9 +198,21 @@ def failed_text(row: dict) -> str:
     return ", ".join(GATE_LABELS.get(k, k) for k in row["failed"])
 
 
+def is_fallback(job_id: str, score: int | None) -> bool:
+    """A getjo job scored under getjo.LIST_MIN: a Top 5 candidate only to fill slots 6+ jobs leave empty.
+    A recruiter's invitation (its score is the CV fit) is never one."""
+    return score is not None and score < getjo.LIST_MIN and db.invite_id_of(job_id) is None
+
+
+def _fallback_row(row: dict) -> bool:
+    return is_fallback(row["job"]["id"], row["job"].get("score"))
+
+
 def pick_week(conn: sqlite3.Connection, rows: list[dict], decisions: dict, today: str, n: int) -> list[dict]:
-    """The week's Top picks, filled up to `n` from the ranked passed jobs. A pick the user has acted on
-    (decided) stays for the week; one not acted on that no longer passes is dropped and replaced."""
+    """The week's Top picks, filled up to `n` from the ranked passed jobs scored 6+, then, only for slots
+    still empty, from the passed 5s (is_fallback). A pick the user has acted on (decided) stays for the week;
+    one not acted on that no longer passes is dropped and replaced, and so is a 5 not acted on while a passed
+    6+ job is waiting for a slot (the last-ranked 5 first)."""
     week = week_start(today)
     passed = [r for r in rows if r["state"] == "passed"]
     live = {r["job"]["id"] for r in passed}
@@ -207,7 +223,14 @@ def pick_week(conn: sqlite3.Connection, rows: list[dict], decisions: dict, today
         else:
             db.drop_pick(conn, week, pick["getjo_job_id"])
     have = {p["getjo_job_id"] for p in kept}
-    for row in passed:
+    first = [r for r in passed if not _fallback_row(r)]
+    waiting = sum(1 for r in first if r["job"]["id"] not in have)
+    spare = [p for p in kept if is_fallback(p["getjo_job_id"], p["score"]) and p["getjo_job_id"] not in decisions]
+    while spare and len(have) + waiting > n:
+        pick = spare.pop()
+        db.drop_pick(conn, week, pick["getjo_job_id"])
+        have.discard(pick["getjo_job_id"])
+    for row in first + [r for r in passed if _fallback_row(r)]:
         if len(have) >= n:
             break
         if row["job"]["id"] not in have:
@@ -291,9 +314,11 @@ def decisions(conn: sqlite3.Connection) -> dict[str, dict]:
 
 
 def board(conn: sqlite3.Connection, jobs: list[dict], crit: Criteria, today: str, n: int) -> dict:
-    """Everything the Top 5 view shows, from the candidate jobs (getjo's, plus invite_jobs): `picks` (the
-    week's, by rank, each with its evaluated `row` while the job is still a candidate, else None), `more`
-    (passed, not picked), `held`, `screening` and `failed` rows, and `rows` (all of them)."""
+    """Everything the Top 5 view shows, from the candidate jobs (getjo's at getjo.READ_FLOOR or more, plus
+    invite_jobs): `picks` (the week's, by rank, each with its evaluated `row` while the job is still a
+    candidate, else None, and `fallback`: a 5 filling a slot), `more` (passed, not picked), `held`, `screening`
+    and `failed` rows (6+ jobs only), `reserve` (the ids of 5s waiting for a screen while the 6+ jobs picked,
+    held or screening cannot fill `n` slots: they may fill in) and `rows` (all of them)."""
     rows = evaluate_all(conn, list(jobs) + invite_jobs(conn), crit, today)
     decided = decisions(conn)
     picks = pick_week(conn, rows, decided, today, n)
@@ -305,9 +330,15 @@ def board(conn: sqlite3.Connection, jobs: list[dict], crit: Criteria, today: str
         invite = db.invite_id_of(p["getjo_job_id"])
         inv = db.get_invitation(conn, invite) if invite is not None and p["row"] is None else None
         p["job"] = invite_job(conn, inv) if inv and inv["application_id"] else None  # acted on: still links to it
-    return {"picks": picks, "rows": rows,
-            "more": [r for r in rows if r["state"] == "passed" and r["job"]["id"] not in picked],
-            **{state: [r for r in rows if r["state"] == state] for state in ("held", "screening", "failed")}}
+        p["fallback"] = is_fallback(p["getjo_job_id"], p["score"])
+    first = [r for r in rows if not _fallback_row(r)]
+    could_fill = (sum(1 for p in picks if not p["fallback"])
+                  + sum(1 for r in first if r["state"] in ("held", "screening") and r["job"]["id"] not in picked))
+    reserve = ([r["job"]["id"] for r in rows if _fallback_row(r) and r["state"] == "screening"]
+               if could_fill < n else [])
+    return {"picks": picks, "rows": rows, "reserve": reserve,
+            "more": [r for r in first if r["state"] == "passed" and r["job"]["id"] not in picked],
+            **{state: [r for r in first if r["state"] == state] for state in ("held", "screening", "failed")}}
 
 
 # --- company list import ------------------------------------------------------------------------

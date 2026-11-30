@@ -28,7 +28,7 @@ needs judgement, through the existing brief queue. Code: `prep/criteria.py` (the
 
 ```mermaid
 flowchart TD
-    cand["Candidates<br/>open, untracked, undecided getjo jobs, score 7+"] --> plain{"Plain gates<br/>company, sector, interviews, location, title level"}
+    cand["Candidates<br/>open, untracked, undecided getjo jobs, score 5+"] --> plain{"Plain gates<br/>company, sector, interviews, location, title level"}
     plain -->|"a gate says no"| out["Filtered out<br/>collapsed, with the failed gates"]
     plain -->|"no screen yet"| queue["brief_requests<br/>brief + screen + company check"]
     queue -->|"Research worker: brief save, company check"| screened["job_screens, company_checks"]
@@ -38,8 +38,9 @@ flowchart TD
     gate -->|"passed"| rank["Ranked in the criteria's order<br/>one why line each"]
     held -->|"No LeetCode"| rank
     held -->|"LeetCode: drop"| out
-    rank --> top["Top 5 this week<br/>top_picks"]
-    rank --> more["More<br/>collapsed"]
+    rank -->|"scored 6+"| top["Top 5 this week<br/>top_picks"]
+    rank -->|"scored 5, only for empty slots"| top
+    rank -->|"scored 6+, no slot"| more["More<br/>collapsed"]
 ```
 
 ## The criteria file
@@ -140,8 +141,16 @@ offers lists every match.
 
 `top_picks` keeps the jobs shown in a week's Top 5 (`week` is its Monday, `search.week_start`).
 
-- Each view fills the week up to `top_per_week` (default 5) from the ranked passed jobs
-  (`search.pick_week`).
+- Each view fills the week up to `top_per_week` (default 5) from the ranked passed jobs scored 6 or
+  more (`getjo.LIST_MIN`; `search.pick_week`; [score cut-offs](applications.md#score-cut-offs)).
+- Only when fewer than `top_per_week` of those pass do passed jobs scored 5 (`getjo.READ_FLOOR`) fill
+  the empty slots, ranked the same way, after every 6+ job (`search.is_fallback`). Such a pick shows "filled
+  in" under its score (`prep.cli top`: "[5 · filled in]"). When 6+ jobs fill every slot, no 5 shows.
+- A 5 not acted on gives its slot back as soon as a 6+ job passes and has no slot (the last-ranked 5
+  first), so no 5 shows while a passed 6+ job is left out. A 5 the user acted on stays for the week, like
+  every acted-on pick.
+- Jobs scored 5 never show under More, Held, Screening or Filtered out. A recruiter's invitation is never
+  a fill-in: its score is the CV fit.
 - A pick the user acted on (Interested, applied, skipped) stays for the week with its outcome badge.
 - A pick not acted on that stops passing or closes is dropped and the next job takes its place.
 - Anything not acted on is a candidate again next week and is ranked afresh.
@@ -157,6 +166,9 @@ With a criteria file, every candidate plain code does not fail gets one brief re
 - A job with a brief but no screen is queued once more for the screen only (`screen_asked`), so an old
   brief gets its screen without a loop.
 - A job plain code fails gets no agent work, not even the score-8 automatic brief.
+- Jobs scored 5 get their brief request only while the 6+ jobs picked, held or screening cannot fill
+  `top_per_week` slots (`search.board`'s `reserve`), so the Research worker screens them only when they
+  may fill in.
 
 ## The result metric
 

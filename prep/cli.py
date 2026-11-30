@@ -1,6 +1,6 @@
 """Command-line entry points used by the Claude Code skills.
 
-    python -m prep.cli today [--threshold 7] [--limit 15]
+    python -m prep.cli today [--threshold 6] [--limit 15]
     python -m prep.cli applied (--job-id ID | --url URL | --company C --role R) [options]
     python -m prep.cli apps [--status STATUS]
     python -m prep.cli update APP_ID [--status S [--comment TEXT] [--interview-date DATE]]
@@ -2634,14 +2634,17 @@ def cmd_companies(args: argparse.Namespace, settings: Settings, conn: sqlite3.Co
 
 
 def cmd_top(args: argparse.Namespace, settings: Settings, conn: sqlite3.Connection) -> int:
-    """The week's Top 5 (filling the picks like the dashboard does), then held and screening counts."""
+    """The week's Top 5 (filling the picks like the dashboard does, from getjo jobs scored getjo.READ_FLOOR or
+    more: 5s only fill slots the 6+ jobs leave empty), then held and screening counts."""
     crit = criteria.load(settings)
     with closing(getjo.connect_ro(settings.getjo_db)) as gconn:
         jobs = getjo.matches(gconn, db.excluded_job_ids(conn), now=getjo.now_stamp())
     found = search.board(conn, jobs, crit, db.today_iso(), settings.top_per_week)
     print(f"Top {settings.top_per_week} for the week of {search.week_start(db.today_iso())}:")
     for p in found["picks"]:
-        print(f"  {p['rank']}. {p['company']} — {p['title']} ({p['outcome']}): {p['row']['why'] if p['row'] else p['why']}")
+        filled = f" [{p['score']} · filled in]" if p["fallback"] else ""
+        print(f"  {p['rank']}. {p['company']} — {p['title']}{filled} ({p['outcome']}): "
+              f"{p['row']['why'] if p['row'] else p['why']}")
     if not found["picks"]:
         print("  none yet")
     print(f"Held: checking interviews: {len(found['held'])} · screening: {len(found['screening'])} · "
@@ -2655,7 +2658,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("today", help="auto no-response moves, tasks due, new getjo matches")
-    p.add_argument("--threshold", type=int, default=getjo.DEFAULT_THRESHOLD)
+    p.add_argument("--threshold", type=int, default=getjo.LIST_MIN)
     p.add_argument("--limit", type=int, default=15, help="max matches to show")
     p.set_defaults(func=cmd_today)
 

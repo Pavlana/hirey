@@ -1447,7 +1447,7 @@ def boards_table(settings: Settings, apps: list[dict]) -> str:
             rows = getjo.source_stats(gconn, applied)
     except (getjo.GetjoUnavailable, sqlite3.Error) as e:
         return _empty("getjo's database is not available.", str(e) if isinstance(e, getjo.GetjoUnavailable) else "")
-    table = _table(("Source", ("Jobs seen", "num"), ("Avg score", "num"), (f"Strong ({getjo.DEFAULT_THRESHOLD}+)", "num"),
+    table = _table(("Source", ("Jobs seen", "num"), ("Avg score", "num"), (f"Strong ({getjo.STRONG}+)", "num"),
                     ("Applied", "num")),
                    [(h(r["source"]), str(r["seen"]), "–" if r["avg_score"] is None else f"{r['avg_score']:.1f}",
                      str(r["strong"]), str(r["applied"])) for r in rows], "getjo has no jobs yet.")
@@ -1973,9 +1973,9 @@ def _now(today: str) -> str:
 
 
 def offer_score(query: dict[str, list[str]]) -> int:
-    """New offers' minimum score from the query (1-10), else getjo.DEFAULT_THRESHOLD (7)."""
+    """New offers' minimum score from the query (1-10), else getjo.LIST_MIN (6)."""
     score = (query.get("score") or [""])[0].strip()
-    return int(score) if score.isdigit() and 1 <= int(score) <= 10 else getjo.DEFAULT_THRESHOLD
+    return int(score) if score.isdigit() and 1 <= int(score) <= 10 else getjo.LIST_MIN
 
 
 def new_offer_count(settings: Settings, conn: sqlite3.Connection, now: str, threshold: int) -> int | None:
@@ -1992,7 +1992,7 @@ def home_filters(query: dict[str, list[str]]) -> dict:
     """Applications page state from the query string. `view` (pipeline, the default, or offers);
     the open panel: `app` (an application id) or else `job` (a getjo job id); the pipeline's `stage`
     (a stage group) and `closed` (1: closed applications listed too); New offers' `score` (minimum,
-    default 7), `loc` (repeatable), `q` (company or role) and `skipped` (1: the skipped jobs instead).
+    default getjo.LIST_MIN), `loc` (repeatable), `q` (company or role) and `skipped` (1: the skipped jobs instead).
     `cv=1` opens the My CV panel instead of `app`/`job`, with `v` (a saved version shown) or `compare`
     (a version compared with cv.md).
     Unknown values fall back to the defaults, so an old bookmark (view=board) never fails."""
@@ -2059,7 +2059,7 @@ def home_url(f: dict, **changes: object) -> str:
     pairs: list[tuple[str, object]] = []
     if s["view"] == "offers":
         pairs.append(("view", "offers"))
-        if s["score"] != getjo.DEFAULT_THRESHOLD:
+        if s["score"] != getjo.LIST_MIN:
             pairs.append(("score", s["score"]))
         pairs += [("loc", loc) for loc in s["loc"]]
         if s["q"]:
@@ -2098,10 +2098,11 @@ def _snapshot(job_id: str, decision: dict) -> dict:
 
 def _read_getjo(settings: Settings, conn: sqlite3.Connection, f: dict, now: str) -> dict:
     """Everything the page needs from getjo, in one read-only connection: `new` (open jobs at the
-    minimum score, not tracked or decided), `jobs` (the rows of tracked jobs, of skipped ones when
+    minimum score, not tracked or decided), `pool` (the same at getjo.READ_FLOOR or more, or at the minimum
+    score when it is lower: the Top 5 fills in from it), `jobs` (the rows of tracked jobs, of skipped ones when
     listed, and of the open panel's job, open or closed), `description` (the panel job's) and
     `error` (why getjo could not be read; the pipeline still works)."""
-    found: dict = {"new": [], "jobs": {}, "description": None, "error": None}
+    found: dict = {"new": [], "pool": [], "jobs": {}, "description": None, "error": None}
     decisions = db.job_decisions(conn)
     wanted = (db.linked_job_ids(conn) | ({f["job"]} if f["job"] else set())
               | {k[2:] for k in f["sel"] if k.startswith("j:")})  # ticked offers need their names
@@ -2111,7 +2112,8 @@ def _read_getjo(settings: Settings, conn: sqlite3.Connection, f: dict, now: str)
         wanted |= {p["getjo_job_id"] for p in db.week_picks(conn, search.week_start(now[:10]))}
     try:
         with closing(getjo.connect_ro(settings.getjo_db)) as gconn:
-            found["new"] = getjo.matches(gconn, db.excluded_job_ids(conn), f["score"], now=now)
+            found["pool"] = getjo.matches(gconn, db.excluded_job_ids(conn), min(f["score"], getjo.READ_FLOOR), now=now)
+            found["new"] = [j for j in found["pool"] if j["score"] >= f["score"]]
             found["jobs"] = getjo.jobs_by_id(gconn, wanted)
             if f["job"] in found["jobs"]:
                 found["description"] = getjo.job_description(gconn, f["job"])
@@ -2232,7 +2234,10 @@ def _offer_list(rows: list[tuple[dict, dict | None]], f: dict, found: dict, now:
                     '<form method="post" action="/offers/unskip" class="inline" data-ajax="refresh">'
                     f'<input type="hidden" name="job_id" value="{h(job["id"])}"><input type="hidden" name="return" value="{h(here)}">'
                     + _button("Undo skip", "ghost", "sm") + "</form>")
-        cells = (_sel_tick(f, key, f'{job["company"]} — {job["title"]}'), _score_badge(job["score"]),
+        score = _score_badge(job["score"]) + (  # a 5 filling a slot 6+ jobs left empty
+            '<small class="muted filled-in" title="Too few jobs scored 6+ passed the criteria">filled in</small>'
+            if search.is_fallback(job["id"], job.get("score")) else "")
+        cells = (_sel_tick(f, key, f'{job["company"]} — {job["title"]}'), score,
                  f'<a href="{h(href)}">{h(job["company"])}</a>', role, *last)
         focus = ' class="is-focus"' if job["id"] == f["job"] and f["app"] is None else ""
         trs.append(f'<tr data-href="{h(href)}" data-job="{h(job["id"])}" data-key="{h(key)}" data-company="{h((job["company"] or "").lower())}" '
@@ -2558,7 +2563,7 @@ def home_page(settings: Settings, conn: sqlite3.Connection, today: str,
     opened = [job["id"]] if job is not None and focus is None and decision is None else []
     if focus is not None and focus["group"] != "closed" and focus["app"]["getjo_job_id"]:
         opened.append(focus["app"]["getjo_job_id"])
-    briefs = _queue_briefs(settings, conn, found, opened)
+    briefs = _queue_briefs(settings, conn, found, opened, top["reserve"] if top else [])
     open_count = sum(1 for r in rows if r["group"] != "closed")
     closed_count = len(rows) - open_count
     offers = None if found["error"] else len(found["new"])
@@ -2658,12 +2663,14 @@ def _research_on_open(settings: Settings, conn: sqlite3.Connection, r: dict) -> 
         assistant.notify_in_background(settings, assistant.route_requests(settings, conn, new))
 
 
-def _queue_briefs(settings: Settings, conn: sqlite3.Connection, found: dict, opened: list[str]) -> dict:
+def _queue_briefs(settings: Settings, conn: sqlite3.Connection, found: dict, opened: list[str],
+                  reserve: list[str] = ()) -> dict:
     """Queue job briefs the agent has not been asked for: every new offer scored at least
     brief_auto_min_score (in the background), and the job of an open panel (`opened`: an untracked offer, or
     an open application's getjo job), once ever. With a
     criteria file (Top 5), every new offer plain code does not fail instead, the screen and company check
-    with the brief (db.queue_screens), and none for a job it fails.
+    with the brief (db.queue_screens), and none for a job it fails; `reserve` (search.board's: jobs scored
+    getjo.READ_FLOOR that could fill the Top 5 when too few 6+ jobs can) get theirs the same way.
     Pings the Applications Assistant once when any were added. Returns {job id: brief…} plus "open" (the
     job ids with a brief request open)."""
     crit = None if found["error"] else _criteria(settings)
@@ -2678,7 +2685,7 @@ def _queue_briefs(settings: Settings, conn: sqlite3.Connection, found: dict, ope
         if job_id not in added and db.find_by_job(conn, job_id) is None and db.queue_job_fit(conn, job_id):
             added.append(job_id)
     if crit is not None:  # ... and every other candidate gets its brief, screen and company check
-        added += [j for j in db.queue_screens(conn, [j["id"] for j in new]) if j not in added]
+        added += [j for j in db.queue_screens(conn, [j["id"] for j in new] + list(reserve)) if j not in added]
     if added:
         log.info("%d job brief(s) queued", len(added))
         seq = assistant.pick(settings, conn, "research")
@@ -2698,7 +2705,7 @@ def _criteria(settings: Settings) -> criteria.Criteria | None:
 def _top_wanted(f: dict) -> bool:
     """The Top 5 view replaces the New offers list unless a filter, Show skipped or All offers is on."""
     return (f["view"] == "offers" and not (f["skipped"] or f["all"] or f["q"] or f["loc"])
-            and f["score"] == getjo.DEFAULT_THRESHOLD)
+            and f["score"] == getjo.LIST_MIN)
 
 
 def _top_board(settings: Settings, conn: sqlite3.Connection, found: dict, f: dict,
@@ -2710,7 +2717,8 @@ def _top_board(settings: Settings, conn: sqlite3.Connection, found: dict, f: dic
         crit = criteria.load(settings)
     except (criteria.CriteriaMissing, OSError) as e:
         return None, str(e)
-    return search.board(conn, found["new"], crit, today, settings.top_per_week), None
+    pool = [j for j in found["pool"] if j["score"] >= getjo.READ_FLOOR]
+    return search.board(conn, pool, crit, today, settings.top_per_week), None
 
 
 def _all_toggle(f: dict) -> str:
@@ -2737,7 +2745,10 @@ def _top_rows(items: list[tuple[dict, str, str]], f: dict, now: str, stale_days:
         role = (f'<span class="clamp" title="{h(job["title"])}">{h(job["title"])}</span>'
                 + (f'<span class="why">{h(why)}</span>' if why else "")
                 + (f'<span class="chips">{chips}</span>' if chips else ""))
-        cells = (_sel_tick(f, key, f'{job["company"]} — {job["title"]}'), _score_badge(job["score"]),
+        score = _score_badge(job["score"]) + (  # a 5 filling a slot 6+ jobs left empty
+            '<small class="muted filled-in" title="Too few jobs scored 6+ passed the criteria">filled in</small>'
+            if search.is_fallback(job["id"], job.get("score")) else "")
+        cells = (_sel_tick(f, key, f'{job["company"]} — {job["title"]}'), score,
                  f'<a href="{h(href)}">{h(job["company"])}</a>', role, last)
         focus = (' class="is-focus"' if (app_id and app_id == f["app"]) or (job["id"] == f["job"] and f["app"] is None)
                  else "")
@@ -2771,7 +2782,8 @@ def _top_view(top: dict, f: dict, found: dict, now: str, today: str, settings: S
     body = _top_rows(picks, f, now, settings.stale_days) if picks else _empty(
         "Nothing has passed the criteria yet.",
         "Jobs show here once the Research worker has written their brief and screen." if top["screening"] else
-        "getjo jobs scored 7 or more are checked against the criteria after each poll.")
+        f"getjo jobs scored {getjo.LIST_MIN} or more are checked against the criteria after each poll "
+        f"({getjo.READ_FLOOR}s fill in when too few pass).")
     held = _held_line(top["held"], here)
     screening = (f'<p class="top-line muted">Screening: {len(top["screening"])} job{"s" if len(top["screening"]) != 1 else ""} '
                  'waiting for the Research worker (brief, screen, company check).</p>' if top["screening"] else "")

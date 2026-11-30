@@ -23,7 +23,7 @@ class SeedTest(unittest.TestCase):
                 [track] = learn.list_tracks(conn)
                 self.assertEqual((track["cards"], track["chapters"], track["done"]), (3, 2, 0))
             with closing(getjo.connect_ro(getjo_path)) as gconn:
-                self.assertEqual(len(getjo.matches(gconn)), 3)
+                self.assertEqual(len(getjo.matches(gconn)), 4)
 
     def test_fixtures_hold_no_pay(self) -> None:
         for app in load_fixtures()["applications"]:
