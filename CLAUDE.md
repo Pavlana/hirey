@@ -61,9 +61,33 @@ Passing unit tests is not "done". A change is done when it has been run the way 
 - **CLI or data change**: run the command on example data and read the output.
 - **Review before reporting**: re-read the request and the acceptance criteria, then read the
   whole diff looking for bugs (missed callers, empty and error states, escaping).
-- **Report honestly**: the summary says what was built; how it was verified (commands, clicks,
-  screenshots); what was not verified and why; known limits. Never write "works" or "fixed" for
-  something that was not run. The PR body carries the same "Verification" section.
+- **Report with the checklist**: the summary and the PR body end with this "Verification" list,
+  each line ticked with what was done, or left unticked with the reason:
+
+  ```
+  - [ ] Acceptance criteria: each one checked, and how
+  - [ ] Tests: python -m unittest passes
+  - [ ] Run as the user runs it: what was clicked or run, on which data
+  - [ ] Browser console clean, screenshot shown (dashboard changes)
+  - [ ] Diff read for bugs
+  - Not verified: what, and why (or "nothing")
+  ```
+
+  Never tick a line that was not done; never write "works" or "fixed" for something not run.
+
+## Judgement and honesty
+
+- Agreement is not the default. When a request or a premise looks wrong, say so first, with the
+  reason, then do what the user decides. Give the same answer however the question is phrased.
+- Recommend one option with its reason; list alternatives only when the choice is the user's.
+- Never invent: file names, functions, commands, flags, library APIs, numbers, facts about
+  companies or people. Check (read the code, run it, read the docs, search) or say "not verified".
+- Knowledge may be out of date. Before recommending a library, API, model or practice, check the
+  installed version or current docs; do not propose deprecated approaches.
+- Say which claims were checked and which are inferred. When an earlier answer was wrong, say so plainly.
+- Clean code: follow the patterns already in the repo; small, named functions; no dead code, no
+  commented-out code, no comments that restate the code; delete what a change makes unused.
+- Do what was asked. Extra ideas are proposed in the summary, not built.
 
 ## Rules
 

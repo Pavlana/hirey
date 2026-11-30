@@ -27,7 +27,7 @@
      "docs": ["docs/reference/search.md", "docs/how-it-works.md"]},
     {"name": "Pipeline stats", "code": ["prep/stats.py", "prep/charts.py"],
      "docs": ["docs/reference/metrics.md"]},
-    {"name": "Privacy rules", "code": ["prep/privacy.py", "scripts/pre-commit"],
+    {"name": "Privacy rules", "code": ["prep/privacy.py", "scripts/pre-commit", "scripts/claude_privacy_hook.py"],
      "docs": ["docs/how-it-works.md", "docs/reference/configuration.md", "CLAUDE.md"]},
     {"name": "Example data", "code": ["prep/seed_example.py"],
      "docs": ["docs/usage.md", "docs/reference/*.md", "docs/screenshots/*"]},
