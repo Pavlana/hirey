@@ -156,6 +156,7 @@ Details: [learn.md](learn.md).
 | `APPLICATION_STATUSES` | to_apply, applied, recruiter_call, technical, system_design, final, offer, rejected, withdrawn, no_response, skipped |
 | `CLOSED_STATUSES` | offer, rejected, withdrawn, no_response, skipped |
 | `INTERVIEW_STAGES` | recruiter_call, technical, system_design, final |
+| `STATUS_LABELS` | shown names that differ from the stored status: to_apply "interested", technical "coding interview", final "interview" |
 | `TIERS` | A, B, C |
 | `EMPLOYER_KINDS` | product, client (NULL: unknown) |
 | `TASK_KINDS` / `TASK_STATUSES` | apply, prep, drill, admin / todo, done, closed |

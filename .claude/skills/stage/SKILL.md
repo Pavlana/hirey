@@ -36,7 +36,7 @@ Stages (`--status` value → what the user sees):
 | recruiter / talent / HR screen, intro call, "quick chat" | `recruiter_call` |
 | technical interview, coding, live coding, pairing, tech test, take-home review | `technical` (Coding interview) |
 | system design, architecture interview | `system_design` |
-| final round, onsite, panel, hiring manager or culture/values interview, "last stage" | `final` (Company interview) |
+| final round, onsite, panel, hiring manager or culture/values interview, "last stage" | `final` (Interview) |
 | offer, "we'd like to make you an offer" | `offer` |
 | rejection, "decided not to proceed", "other candidates" | `rejected` |
 | the user withdrew or declined | `withdrawn` |

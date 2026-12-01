@@ -71,10 +71,10 @@ STAGE_GROUPS = {
 GROUP_LABELS = {"interested": "Interested", "applied": "Applied", "interviewing": "Interviewing",
                 "offer": "Offer", "closed": "Closed"}
 STEP_LABELS = {"recruiter_call": "Recruiter call", "technical": "Coding", "system_design": "System design",
-               "final": "Company interview"}
+               "final": "Interview"}
 # Stage badges in the pipeline list, short enough for a third of the screen (full label on hover).
 LIST_STAGE_LABELS = {"to_apply": "Interested", "recruiter_call": "Recruiter", "technical": "Coding",
-                     "system_design": "Sys design", "final": "Company", "no_response": "No reply"}
+                     "system_design": "Sys design", "final": "Interview", "no_response": "No reply"}
 CURRENT = ' aria-current="true"'
 
 Response = tuple[int, list[tuple[str, str]], bytes]

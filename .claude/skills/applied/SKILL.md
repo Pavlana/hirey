@@ -53,7 +53,7 @@ python -m prep.cli comment <id> "take-home test sent"
 ```
 
 Stages: to_apply (Interested), applied, recruiter_call, technical (Coding interview),
-system_design, final (Company interview), offer, rejected, no_response, withdrawn, skipped
+system_design, final (Interview), offer, rejected, no_response, withdrawn, skipped
 (closed from Interested without applying: `python -m prep.cli skip <id> --reason R`). For the
 four interview stages, pass `--interview-date` when the user gave one: the prep tasks are due
 the day before. A take-home test or a second interview is a comment, not a stage.

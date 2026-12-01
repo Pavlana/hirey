@@ -151,7 +151,7 @@ stateDiagram-v2
 | `recruiter_call` | Recruiter call | no |
 | `technical` | Coding interview | no |
 | `system_design` | System design | no |
-| `final` | Company interview | no |
+| `final` | Interview | no |
 | `offer` | Offer | yes |
 | `rejected`, `no_response`, `withdrawn`, `skipped` | Rejected, No response, Withdrawn, Skipped | yes |
 
@@ -161,7 +161,7 @@ stateDiagram-v2
   paths.
 - A take-home test or a second interview is a comment, not a stage.
 - The interview stages (`db.INTERVIEW_STAGES`) are recruiter call, coding interview, system design and
-  company interview.
+  interview (`final`).
 - Applications created before `status_history` existed have no history rows; their current status is
   the only known point.
 
@@ -211,7 +211,7 @@ Entering a stage (`db.stage_tasks`, `db.STAGE_TASKS`):
 | Recruiter call | Prepare for the call | day before the interview |
 | Coding interview | Coding practice; Review the role's tech stack | day before the interview |
 | System design | System design practice | day before the interview |
-| Company interview | Prepare stories, company values, questions to ask | day before the interview |
+| Interview | Prepare stories, company values, questions to ask | day before the interview |
 | Offer | Review the offer | +2 |
 | Rejected, No response | Debrief — what to improve (`db.DEBRIEF_TASK`) | +3 |
 | Withdrawn | none | — |
