@@ -277,6 +277,7 @@ class StageTasksTest(DbTest):
     def test_status_label(self) -> None:
         self.assertEqual(db.status_label("to_apply"), "interested")
         self.assertEqual(db.status_label("recruiter_call"), "recruiter call")
+        self.assertEqual(db.status_label("final"), "interview")  # label only; the stored status stays "final"
 
 
 JOB = {"id": "gh:a:1", "company": "Acme", "title": "Engineer", "location": "London", "score": 8,

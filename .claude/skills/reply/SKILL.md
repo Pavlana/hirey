@@ -110,7 +110,7 @@ Honesty rules:
 If the pasted message states a fact about the application:
 
 - **An interview booked or moved, with a date** (a recruiter call, coding interview, system design,
-  company interview): record it as /stage does, step 3 of `.claude/skills/stage/SKILL.md`:
+  interview): record it as /stage does, step 3 of `.claude/skills/stage/SKILL.md`:
   `python -m prep.cli update ID --status STAGE --interview-date YYYY-MM-DD --comment "SHORT SUMMARY"`
   (a moved interview keeps its stage with the new date). Say so in the note.
 - **Anything else** — a rejection, an offer, a request to withdraw, a job that looks like a poor fit: **do not change anything.** Propose it in the note ("They say the role is filled: mark it

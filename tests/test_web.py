@@ -222,6 +222,10 @@ class HelpersTest(unittest.TestCase):
         self.assertIn('class="badge badge-neutral"', web._badge("x", "evil onclick"))
         self.assertIn('class="badge s10"', web._status_badge("offer"))
         self.assertIn('class="badge s1"', web._status_badge("rejected"))
+        # The "final" stage reads "Interview" in the stepper, the status badge and the pipeline's short label.
+        self.assertIn(">Interview</span>", web.step_dots("final"))
+        self.assertIn(">interview<", web._status_badge("final"))
+        self.assertEqual(web.LIST_STAGE_LABELS["final"], "Interview")
         self.assertIn(">recruiter call<", web._status_badge("recruiter_call"))
         self.assertIn('class="badge s10"', web._score_badge(9))
         self.assertIn('class="badge s6"', web._score_badge(7))

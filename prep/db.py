@@ -39,7 +39,7 @@ DECISIONS = ("interested", "applied", "skipped")
 # is to_apply and as "applied" once it moves on, whatever was stored.
 DECISION_LABELS = ("interested", "applied", "skipped")
 # How statuses are shown; anything not listed shows as its value with spaces.
-STATUS_LABELS = {"to_apply": "interested", "technical": "coding interview", "final": "company interview"}
+STATUS_LABELS = {"to_apply": "interested", "technical": "coding interview", "final": "interview"}
 # Stages with an interview date: their tasks are due the day before it (stage_tasks).
 INTERVIEW_STAGES = ("recruiter_call", "technical", "system_design", "final")
 # The task a closed application gets; a recorded debrief completes it (record_debrief).
