@@ -2108,8 +2108,6 @@ def _read_getjo(settings: Settings, conn: sqlite3.Connection, f: dict, now: str)
               | {k[2:] for k in f["sel"] if k.startswith("j:")})  # ticked offers need their names
     if f["view"] == "offers" and f["skipped"]:
         wanted |= {k for k, d in decisions.items() if d["decision"] == "skipped"}
-    if f["view"] == "offers":  # this week's Top 5 picks, acted on or not
-        wanted |= {p["getjo_job_id"] for p in db.week_picks(conn, search.week_start(now[:10]))}
     try:
         with closing(getjo.connect_ro(settings.getjo_db)) as gconn:
             found["pool"] = getjo.matches(gconn, db.excluded_job_ids(conn), min(f["score"], getjo.READ_FLOOR), now=now)
@@ -2564,8 +2562,10 @@ def home_page(settings: Settings, conn: sqlite3.Connection, today: str,
     if focus is not None and focus["group"] != "closed" and focus["app"]["getjo_job_id"]:
         opened.append(focus["app"]["getjo_job_id"])
     briefs = _queue_briefs(settings, conn, found, opened, top["reserve"] if top else [])
-    open_count = sum(1 for r in rows if r["group"] != "closed")
-    closed_count = len(rows) - open_count
+    new_invites = db.new_invite_app_ids(conn)  # new offers: their panel opens, the Pipeline leaves them out
+    listed = [r for r in rows if r["app"]["id"] not in new_invites]
+    open_count = sum(1 for r in listed if r["group"] != "closed")
+    closed_count = len(listed) - open_count
     offers = None if found["error"] else len(found["new"])
     if f["view"] == "offers" and top is not None:
         body = _offer_filters(f) + _top_view(top, f, found, now, today, settings)
@@ -2573,10 +2573,10 @@ def home_page(settings: Settings, conn: sqlite3.Connection, today: str,
         banner = (_banner(f"Top 5 is off: {top_error}. New offers lists every getjo match.", "neutral")
                   if top_error and _top_wanted(f) else "")
         body = _offer_filters(f) + banner + _offer_list(offer_rows(found, f), f, found, now, settings.stale_days)
-    elif not rows:
+    elif not listed:
         body = _empty("No applications yet.", "Mark a job Interested in New offers, or use /applied.")
     else:
-        mine = employer_rows(rows, f)
+        mine = employer_rows(listed, f)
         body = _stage_strip(mine, f) + _app_list(mine, f)
     switch = _view_switch(f, open_count, offers) + (_all_toggle(f) + _skipped_toggle(f) if f["view"] == "offers" else "")
     list_card = (f'<section class="card card-pipeline card-list" data-view="{f["view"]}"><header class="card-head">{switch}'
@@ -2728,9 +2728,6 @@ def _all_toggle(f: dict) -> str:
             f'{"Top 5" if f["all"] else "All offers"}</a>')
 
 
-OUTCOME_TONES = {"applied": "success", "interested": "accent", "skipped": "neutral"}
-
-
 def _top_rows(items: list[tuple[dict, str, str]], f: dict, now: str, stale_days: int, lead: str = "") -> str:
     """Rows of a Top 5 table: (job, why line, last cell) each; the role cell carries the why line."""
     trs = []
@@ -2764,21 +2761,14 @@ def _location_cell(job: dict) -> str:
 
 
 def _top_view(top: dict, f: dict, found: dict, now: str, today: str, settings: Settings) -> str:
-    """New offers' Top 5 this week: the week's picks with their why lines, the Held line (one click per
-    company), how many are being screened, then More (passed, not picked) and Filtered out, collapsed."""
+    """New offers' Top 5 this week: the week's open picks (never one acted on) with their why lines, the Held
+    line (one click per company), how many are being screened, then More (passed, not picked) and Filtered
+    out, collapsed."""
     week = search.week_start(today)
     here = home_url(f)
-    picks = []
-    for p in top["picks"]:
-        job = (p["row"]["job"] if p["row"] else None) or p.get("job") or found["jobs"].get(p["getjo_job_id"]) or {
-            "id": p["getjo_job_id"], "company": p["company"], "title": p["title"], "score": p["score"],
-            "location": None, "first_seen": None}
-        why = p["row"]["why"] if p["row"] else p["why"]
-        last = _location_cell(job) if p["outcome"] == "open" else _badge(p["outcome"], OUTCOME_TONES.get(p["outcome"], "neutral"))
-        picks.append((job, why or "", last))
-    done = sum(1 for p in top["picks"] if p["outcome"] != "open")
+    picks = [(p["row"]["job"], p["row"]["why"] or "", _location_cell(p["row"]["job"])) for p in top["picks"]]
     head = (f'<h3 class="top-head">Top {settings.top_per_week} this week <small class="muted">week of '
-            f'{h(date.fromisoformat(week).strftime("%-d %b"))} · {done} of {len(picks)} acted on</small></h3>')
+            f'{h(date.fromisoformat(week).strftime("%-d %b"))}</small></h3>')
     body = _top_rows(picks, f, now, settings.stale_days) if picks else _empty(
         "Nothing has passed the criteria yet.",
         "Jobs show here once the Research worker has written their brief and screen." if top["screening"] else
@@ -3203,7 +3193,7 @@ def _invite_card(conn: sqlite3.Connection, settings: Settings, app: dict, today:
         body += f'<p class="why">{h(line)}</p>'
         week = search.week_start(today)
         rank = next((p["rank"] for p in db.week_picks(conn, week) if p["getjo_job_id"] == inv["job_id"]), None)
-        if rank is not None:
+        if rank is not None and app["status"] == "to_apply":  # acted on: it has left the Top 5
             body += f'<p>{_badge(f"Top {settings.top_per_week} this week · #{rank}", "accent")}</p>'
         if row["failed"]:
             body += '<p class="muted">A gate says no: decide whether to reply at all. Nothing is skipped for you.</p>'

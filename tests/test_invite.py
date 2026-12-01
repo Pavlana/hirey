@@ -183,18 +183,37 @@ class GateTest(InviteBase):
         self.assertNotIn("draft-body", card)  # the draft is the reply in the box, not on the card
         self.assertEqual(panel.count(f'id="draft-body-{reply}"'), 1)
 
-    def test_acted_on_pick_stays_with_its_outcome(self) -> None:
+    def test_applied_invitation_leaves_the_top_5_and_still_counts(self) -> None:
         inv = self.named()
         self.run_cli("company", "set", "Northwind Robotics", "--interviews", "yes")
         crit = criteria.load(self.settings)
         with self.conn() as conn:
-            search.board(conn, [], crit, TODAY, 5)
+            first = search.board(conn, [], crit, TODAY, 5)
             db.move_application(conn, inv["application_id"], "applied", TODAY)
             top = search.board(conn, [], crit, TODAY, 5)
             stats = search.pick_stats(conn)
-        self.assertEqual([(p["getjo_job_id"], p["outcome"]) for p in top["picks"]], [(inv["job_id"], "applied")])
-        self.assertEqual(top["picks"][0]["job"]["app_id"], inv["application_id"])  # still links to the application
+        self.assertEqual([p["getjo_job_id"] for p in first["picks"]], [inv["job_id"]])
+        self.assertEqual(top["picks"], [])  # in the pipeline now
         self.assertEqual((stats["picked"], stats["applied"]), (1, 1))
+        card = self.get(f"/?app={inv['application_id']}")[2]
+        self.assertIn('id="card-invite"', card)
+        self.assertNotIn("Top 5 this week", card)
+
+
+    def test_a_new_invitation_stays_out_of_the_pipeline_until_acted_on(self) -> None:
+        inv = self.named()
+        app_id = inv["application_id"]
+        with self.conn() as conn:
+            self.assertEqual(db.new_invite_app_ids(conn), {app_id})
+        body = self.get("/")[2]
+        self.assertNotIn(f'id="app-{app_id}"', body)  # a new offer, not Interested
+        panel = self.get(f"/?app={app_id}")[2]
+        self.assertIn('id="card-invite"', panel)  # its panel still opens (from the Top 5 row)
+        self.assertNotIn(f'id="app-{app_id}"', panel)
+        with self.conn() as conn:
+            db.move_application(conn, app_id, "recruiter_call", TODAY)
+            self.assertEqual(db.new_invite_app_ids(conn), set())
+        self.assertIn(f'id="app-{app_id}"', self.get("/")[2])
 
 
 class FormTest(InviteBase):

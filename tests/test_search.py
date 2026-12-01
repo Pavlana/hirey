@@ -125,24 +125,45 @@ class BoardTest(IsolatedTestCase):
         self.assertEqual(failed, {"Gekko Analytics": "level", "Wernham Paper": "interview style",
                                   "Monsters Example": "location", "Hooli Example": "pay"})
 
-    def test_picks_stay_for_the_week_and_refill(self) -> None:
+    def acted_on(self, decision: str) -> None:
+        """INITRODE, the first pick, acted on: it leaves the Top 5 and the next passed job (Cogswell) fills in."""
         first = self.board()
+        self.assertIn(INITRODE, [p["getjo_job_id"] for p in first["picks"]])
+        self.assertNotIn(COGSWELL, [p["getjo_job_id"] for p in first["picks"]])
         with closing(db.connect(self.prep_db)) as conn:
-            db.record_decision(conn, {"id": INITRODE}, "skipped", "location")
-        self.jobs = [j for j in self.jobs if j["id"] != INITRODE]  # skipped: no longer a candidate
+            before = search.pick_stats(conn)
+            db.record_decision(conn, {"id": INITRODE}, decision, "location" if decision == "skipped" else None)
+        self.jobs = [j for j in self.jobs if j["id"] != INITRODE]  # decided: no longer a candidate
         again = self.board()
-        self.assertEqual([p["getjo_job_id"] for p in again["picks"]], [p["getjo_job_id"] for p in first["picks"]])
-        self.assertEqual(again["picks"][0]["outcome"], "skipped")
-        # a pick not acted on that stops passing is replaced by the next one
+        ids = [p["getjo_job_id"] for p in again["picks"]]
+        self.assertNotIn(INITRODE, ids)
+        self.assertEqual(ids, [p["getjo_job_id"] for p in first["picks"]][1:] + [COGSWELL])
+        self.assertEqual(again["more"], [])
+        with closing(db.connect(self.prep_db)) as conn:
+            after = search.pick_stats(conn)
+            self.assertIn(INITRODE, {p["getjo_job_id"] for p in db.all_picks(conn)})  # kept for Pipeline stats
+        self.assertEqual(after["picked"], before["picked"] + 1)  # Cogswell; Initrode still counts
+        self.assertEqual(after[decision], before[decision] + 1)
+        self.assertEqual(after["open"], before["open"])  # Initrode left "open", Cogswell joined it
+
+    def test_applied_pick_leaves_and_its_slot_refills(self) -> None:
+        self.acted_on("applied")
+
+    def test_interested_pick_leaves_and_its_slot_refills(self) -> None:
+        self.acted_on("interested")
+
+    def test_skipped_pick_leaves_and_its_slot_refills(self) -> None:
+        self.acted_on("skipped")
+
+    def test_a_pick_that_stops_passing_is_replaced(self) -> None:
+        self.board()
         with closing(db.connect(self.prep_db)) as conn:
             db.save_company_check(conn, "Bluth Retail", {"interviews": "no"}, "user")
-        third = self.board()
-        ids = [p["getjo_job_id"] for p in third["picks"]]
+        ids = [p["getjo_job_id"] for p in self.board()["picks"]]
         self.assertNotIn("lever:bluth-retail:b3", ids)
-        self.assertIn("ashby:cogswell-cloud:c6", ids)
-        # next week: the skipped job is gone, the rest roll into a new ranking
-        nxt = self.board("2026-01-27")
-        self.assertNotIn(INITRODE, [p["getjo_job_id"] for p in nxt["picks"]])
+        self.assertIn(COGSWELL, ids)
+        # next week: the rest roll into a new ranking
+        self.assertEqual(len(self.board("2026-01-27")["picks"]), 5)
 
     def test_held_company_decided_by_one_click(self) -> None:
         with closing(db.connect(self.prep_db)) as conn:
@@ -188,15 +209,17 @@ class BoardTest(IsolatedTestCase):
         self.assertFalse(any(p["fallback"] for p in later["picks"]))
         self.assertEqual(len(later["more"]), 1)  # the other Sterling job: no slot, and no 5 in one
 
-    def test_a_5_acted_on_stays_for_the_week(self) -> None:
+    def test_a_5_acted_on_leaves_and_a_6_plus_job_takes_its_slot(self) -> None:
         self.board(n=7)
         with closing(db.connect(self.prep_db)) as conn:
             db.record_decision(conn, {"id": PEMBERTON, "company": "Pemberton Labs"}, "skipped", "location")
             db.save_company_check(conn, "Sterling Labs", {"interviews": "yes"}, "user")
         self.jobs = [j for j in self.jobs if j["id"] != PEMBERTON]
         found = self.board(n=7)
-        pick = next(p for p in found["picks"] if p["getjo_job_id"] == PEMBERTON)
-        self.assertEqual((pick["outcome"], pick["fallback"]), ("skipped", True))
+        ids = [p["getjo_job_id"] for p in found["picks"]]
+        self.assertNotIn(PEMBERTON, ids)
+        self.assertEqual(len(ids), 7)
+        self.assertFalse(any(p["fallback"] for p in found["picks"]))
 
     def test_reserve_5s_screened_only_while_6_plus_jobs_cannot_fill(self) -> None:
         with closing(db.connect(self.prep_db)) as conn:
@@ -377,8 +400,28 @@ class TopViewWebTest(IsolatedTestCase):
             with mock.patch("prep.db.today_iso", return_value=TODAY):
                 code, out, _ = self.run_cli("top")
         self.assertEqual(code, 0)
-        self.assertIn("Pemberton Labs — Senior AI Engineer [5 · filled in]", out)
+        self.assertIn("Pemberton Labs — Senior AI Engineer [5 · filled in]: ", out)
         self.assertEqual(out.count("filled in"), 1)
+        self.assertNotIn("(open)", out)
+
+    def test_acted_on_pick_leaves_the_page_and_cli(self) -> None:
+        body = self.get("/?view=offers")
+        self.assertIn(f'data-job="{INITRODE}"', body)
+        self.assertNotIn(f'data-job="{COGSWELL}"', body[:body.index("More (")])
+        self.assertNotIn("acted on", body)
+        with closing(db.connect(self.prep_db)) as conn:
+            db.record_decision(conn, {"id": INITRODE, "company": "Initrode AI"}, "applied")
+        body = self.get("/?view=offers")
+        top = body[body.index('id="top-view"'):]
+        self.assertNotIn("Initrode AI", top)  # in the pipeline now, not New offers
+        self.assertNotIn(">applied</span>", top)
+        self.assertIn(f'data-job="{COGSWELL}"', top)  # the slot refilled
+        self.assertNotIn("More (", top)
+        with mock.patch("prep.db.today_iso", return_value=TODAY):
+            code, out, _ = self.run_cli("top")
+        self.assertEqual(code, 0)
+        self.assertNotIn("Initrode AI", out)
+        self.assertIn("Cogswell Cloud", out)
 
     def test_screens_queued_for_candidates_plain_code_does_not_fail(self) -> None:
         self.get("/?view=offers")

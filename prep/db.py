@@ -3592,6 +3592,14 @@ def save_invitation(conn: sqlite3.Connection, msg_id: int, company: str | None =
     return get_invitation(conn, invite), created
 
 
+def new_invite_app_ids(conn: sqlite3.Connection) -> set[int]:
+    """Applications of named invitations still at the automatic Interested: new offers (New offers' Top 5),
+    left out of the Pipeline view until the user marks them applied or a stage moves them on."""
+    rows = conn.execute("SELECT i.application_id FROM invitations i JOIN applications a ON a.id = i.application_id "
+                        "WHERE a.status = 'to_apply'")
+    return {r[0] for r in rows}
+
+
 def invite_decisions(conn: sqlite3.Connection) -> dict[str, dict]:
     """What the user did with each named invitation's application, as job_decisions reads a getjo job:
     {"linkedin:<id>": {"decision": "applied" | "skipped"}}. Interested is not a decision here: the application
