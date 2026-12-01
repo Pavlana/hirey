@@ -146,12 +146,13 @@ offers lists every match.
 - Only when fewer than `top_per_week` of those pass do passed jobs scored 5 (`getjo.READ_FLOOR`) fill
   the empty slots, ranked the same way, after every 6+ job (`search.is_fallback`). Such a pick shows "filled
   in" under its score (`prep.cli top`: "[5 · filled in]"). When 6+ jobs fill every slot, no 5 shows.
-- A 5 not acted on gives its slot back as soon as a 6+ job passes and has no slot (the last-ranked 5
-  first), so no 5 shows while a passed 6+ job is left out. A 5 the user acted on stays for the week, like
-  every acted-on pick.
+- A 5 gives its slot back as soon as a 6+ job passes and has no slot (the last-ranked 5 first), so no 5
+  shows while a passed 6+ job is left out.
 - Jobs scored 5 never show under More, Held, Screening or Filtered out. A recruiter's invitation is never
   a fill-in: its score is the CV fit.
-- A pick the user acted on (Interested, applied, skipped) stays for the week with its outcome badge.
+- The Top 5 shows only open offers. A pick the user acts on (Interested, applied, a later stage, skipped)
+  leaves it at once: it lives in the Pipeline view (or Skipped) from then on, and the next passed job
+  takes its slot. Its `top_picks` row stays, so [the result metric](#the-result-metric) still counts it.
 - A pick not acted on that stops passing or closes is dropped and the next job takes its place.
 - Anything not acted on is a candidate again next week and is ranked afresh.
 - Company, title, score and the why line are copied, so the metric survives getjo dropping the job.
@@ -231,13 +232,16 @@ flowchart TD
 - **Top 5**: named invitations whose application is still Interested join the candidates
   (`search.invite_jobs`, added in `search.board`). Their row is marked LinkedIn and opens the
   application. Moving the application on counts as applied, Skip as skipped (`db.invite_decisions`);
-  Interested is not a decision here, because the code recorded it.
+  either takes it out of the Top 5. Interested is not a decision here, because the code recorded it.
+- **Pipeline**: until then the invitation is a new offer, not Interested, so the Pipeline view leaves
+  its application out (`db.new_invite_app_ids`); its panel still opens from the Top 5 row. Marking it
+  applied or moving its stage (a recruiter call, for example) puts it in the Pipeline.
 - **Card** (`web._invite_card`), only what needs attention:
   - one line with the state and the why line (`search.gate_line`): "Passes all gates · 8/10 CV fit ·
     strong company · builds agents · posted today", or "Fails: level, team size", or "Held: interview
     style unknown";
   - the gates that say no or unknown (`search.attention`), for example "pay: unknown";
-  - the week's rank when picked;
+  - the week's rank while it is a Top 5 pick (not after the application moves on);
   - "Named in the recruiter's answer of …" when a second paste named the job: it then goes through the
     gate, company research and the CV fit like any invitation;
   - not the draft: it is the reply in the Applications Assistant box, with Copy.

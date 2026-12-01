@@ -2641,10 +2641,9 @@ def cmd_top(args: argparse.Namespace, settings: Settings, conn: sqlite3.Connecti
         jobs = getjo.matches(gconn, db.excluded_job_ids(conn), now=getjo.now_stamp())
     found = search.board(conn, jobs, crit, db.today_iso(), settings.top_per_week)
     print(f"Top {settings.top_per_week} for the week of {search.week_start(db.today_iso())}:")
-    for p in found["picks"]:
+    for n, p in enumerate(found["picks"], 1):  # by position: a pick acted on has left, its rank with it
         filled = f" [{p['score']} · filled in]" if p["fallback"] else ""
-        print(f"  {p['rank']}. {p['company']} — {p['title']}{filled} ({p['outcome']}): "
-              f"{p['row']['why'] if p['row'] else p['why']}")
+        print(f"  {n}. {p['company']} — {p['title']}{filled}: {p['row']['why']}")
     if not found["picks"]:
         print("  none yet")
     print(f"Held: checking interviews: {len(found['held'])} · screening: {len(found['screening'])} · "

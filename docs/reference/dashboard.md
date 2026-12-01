@@ -170,6 +170,10 @@ Static files are served from `prep/static/`: `style.css`, `app.js`, `vim.js` (Le
 (`view=pipeline|offers`, links), picks the list. The [Applications Assistant box](assistants.md#applications-assistant-box)
 sits under the list, and the side panel on the right.
 
+The Pipeline lists every application except a recruiter's invitation still at the automatic Interested:
+that one is a new offer in New offers' Top 5 until it is marked applied or its stage moves
+([search.md](search.md#recruiters-invitations)).
+
 **Layout.**
 
 - From 801px wide: list and panel half and half with a divider between them (`web.SPLIT_HANDLE`, a
@@ -282,8 +286,8 @@ buttons above; tasks, comments, stage, tier and the sent CV are changed through 
 `/?view=offers` (the old Job Offers page) is the left column's other view. The panel, box and layout
 are shared with the Pipeline view.
 
-- **Top 5 this week** (with a criteria file, default filters): the week's picks with a why line each and
-  the outcome once acted on, then Held: checking interviews (one click per company), Screening (a count),
+- **Top 5 this week** (with a criteria file, default filters): the week's open picks with a why line
+  each (one acted on leaves for the Pipeline and its slot refills), then Held: checking interviews (one click per company), Screening (a count),
   More and Filtered out (folded). All offers (`all=1`), a search, a location box or another score shows
   the plain list. Rules: [search.md](search.md).
 - **Rows** (the plain list): open getjo jobs ([applications.md](applications.md#open-and-closed-jobs)) at or above
