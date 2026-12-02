@@ -99,9 +99,9 @@ flowchart TD
 | Pipeline stats | application numbers | `prep/stats.py`, `prep/charts.py` |
 | Markdown | safe, escaped Markdown subset | `prep/md.py` |
 | Settings | TOML settings and env overrides | `prep/config.py` |
-| Privacy check | no private file is tracked | `prep/privacy.py`, `scripts/pre-commit` |
+| Privacy check | no private file is tracked; agents' commits, pushes and PRs checked first | `prep/privacy.py`, `scripts/pre-commit`, `scripts/claude_privacy_hook.py` |
 | Skills | /today, /applied, /stage, /task, /research, /ask, /reply, /debrief, /learn-ask, /explainer | `.claude/skills/` |
-| SessionStart hook | read-only queue line at the start of a session | `.claude/settings.json` |
+| Claude Code hooks | SessionStart: read-only queue line; PreToolUse: privacy check | `.claude/settings.json` |
 | launchd job | keeps the dashboard running | `launchd/` |
 
 ## Key flows

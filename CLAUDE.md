@@ -14,23 +14,80 @@ scores each job against a CV with Claude, stores jobs in its own SQLite database
 them, its `expires_at` / `last_seen` / `closed_at` columns to hide closed jobs). It never writes
 to it and never imports getjo code.
 
-The repository is public on GitHub as Hirey. Personal data (CV, notes, sessions, databases, pay)
-never goes into a committed file, including in history and in PR bodies and comments.
-
 Internal names keep the original name: the Python package `prep`, the settings folder
 `~/.config/inter_prep/`, the launchd label `uk.inter-prep.dashboard`, the local checkout folder
 `inter_prep` and the dev3 project.
 
+## Never
+
+The repository is public on GitHub. IMPORTANT, without exception:
+
+- Never commit personal data (CV, notes, sessions, databases, pay), including in history, PR
+  bodies and comments. The private files are listed below; `prep/privacy.py` enforces the list.
+- Never write pay anywhere but the local database (see Rules).
+- Never write to getjo's database: open it with SQLite URI `mode=ro`.
+- Never apply to jobs, send email or post anywhere.
+- Never bind the dashboard to anything but loopback.
+- Never commit or push unless asked. Ask before anything outward-facing.
+
 ## How to work
 
-1. Propose a short plan first: files to touch, functions, data flow, one or two trade-offs.
-2. Implement the smallest change that meets the acceptance criteria in `docs/ROADMAP.md`.
-3. Add or update tests, then run `python -m unittest`.
-4. Keep the docs current when components or data flow change: update the flow's diagram in
+1. Small fixes (one area, a few lines, the intent is clear) go straight to implementation.
+   Larger changes, new features or anything touching several files: propose a short plan first
+   (files, functions, data flow, one or two trade-offs) and wait for agreement.
+2. Before coding, restate the request as acceptance criteria the user can check, in the user's
+   terms ("clicking Save keeps the edit and shows Saved"). When the request can be read two ways,
+   ask one short question instead of guessing. `docs/ROADMAP.md` holds the phase criteria.
+3. Implement the smallest change that meets the criteria. Add or update tests, then run
+   `python -m unittest`.
+4. Verify it the way the user will use it (see "Done means verified").
+5. Keep the docs current when components or data flow change: update the flow's diagram in
    `docs/how-it-works.md` and the one page in `docs/reference/` that owns the area (see "Writing the docs").
-5. Finish each task with a 3–5 line summary and a suggested commit message; finish each phase
+6. Finish each task with the summary below and a suggested commit message; finish each phase
    with a 5–10 line summary (what was built, where it lives, how to try it).
-6. Never commit or push unless asked. Ask before anything outward-facing.
+
+## Done means verified
+
+Passing unit tests is not "done". A change is done when it has been run the way the user runs it.
+
+- **Dashboard change** (a page, button, panel, popover, editor, anything in `prep/static/` or
+  `prep/web.py`): start the dashboard on example data (see Gotchas) and drive it in a real
+  browser: headless Chrome as `scripts/screenshots.py` does, or the browser tools when the
+  session has them. Click every new or changed control, check the result on the page and after a
+  reload, and check the browser console has no errors. Show a screenshot with `dev3 show-image`.
+- **Agent round trip** (Assistant boxes, workers, skills): run it end to end on example data:
+  send the message from the page, run the skill's CLI commands by hand, and see the reply or
+  result appear on the page.
+- **CLI or data change**: run the command on example data and read the output.
+- **Review before reporting**: re-read the request and the acceptance criteria, then read the
+  whole diff looking for bugs (missed callers, empty and error states, escaping).
+- **Report with the checklist**: the summary and the PR body end with this "Verification" list,
+  each line ticked with what was done, or left unticked with the reason:
+
+  ```
+  - [ ] Acceptance criteria: each one checked, and how
+  - [ ] Tests: python -m unittest passes
+  - [ ] Run as the user runs it: what was clicked or run, on which data
+  - [ ] Browser console clean, screenshot shown (dashboard changes)
+  - [ ] Diff read for bugs
+  - Not verified: what, and why (or "nothing")
+  ```
+
+  Never tick a line that was not done; never write "works" or "fixed" for something not run.
+
+## Judgement and honesty
+
+- Agreement is not the default. When a request or a premise looks wrong, say so first, with the
+  reason, then do what the user decides. Give the same answer however the question is phrased.
+- Recommend one option with its reason; list alternatives only when the choice is the user's.
+- Never invent: file names, functions, commands, flags, library APIs, numbers, facts about
+  companies or people. Check (read the code, run it, read the docs, search) or say "not verified".
+- Knowledge may be out of date. Before recommending a library, API, model or practice, check the
+  installed version or current docs; do not propose deprecated approaches.
+- Say which claims were checked and which are inferred. When an earlier answer was wrong, say so plainly.
+- Clean code: follow the patterns already in the repo; small, named functions; no dead code, no
+  commented-out code, no comments that restate the code; delete what a change makes unused.
+- Do what was asked. Extra ideas are proposed in the summary, not built.
 
 ## Rules
 
@@ -43,18 +100,14 @@ Internal names keep the original name: the Python package `prep`, the settings f
 - Settings are read with `tomllib` from `$INTERPREP_SETTINGS`, else `config/settings.toml`
   (gitignored, per-checkout override), else `~/.config/inter_prep/settings.toml` (the normal
   place: shared by worktrees, launchd and the app, no env vars needed). Env vars override keys.
-  Paths to getjo and private data are absolute. Never use relative paths such as
-  `../getjo`: the code runs from dev3 worktrees, where relative paths point elsewhere.
-- getjo's database is opened with SQLite URI `mode=ro`. Never write to it.
 - Logging with `logging` to stdout. Never log CV text, personal notes, pay, agent-thread messages
   or request bodies.
-- The dashboard never renders `applications.pay`, escapes every database value, and binds to
-  loopback only. Agent-thread messages are shown verbatim, so they may contain pay the user pasted.
+- The dashboard never renders `applications.pay` and escapes every database value.
+  Agent-thread messages are shown verbatim, so they may contain pay the user pasted.
 - Pay/salary is stored only in the local database: `applications.pay`, and agent-thread messages
   (`application_messages`) as the user pasted them. Never in committed files, fixtures, examples,
   logs, commit messages, the dev3 ping, or anything an agent writes (comments, tasks, replies,
   research, fit or tailored CV files) unless the user asks.
-- Nothing here applies to jobs, sends email or posts anywhere.
 - Committed docs are impersonal (no "you/your") and say nothing about private files' contents.
 - Allowed values for status/kind/tier columns are validated in Python (`prep/db.py`), not by
   SQLite CHECK constraints, so later phases can add values without a table rebuild.
@@ -63,48 +116,36 @@ Internal names keep the original name: the Python package `prep`, the settings f
 - Tests use `unittest`, never touch the network, the real getjo database or private files.
   getjo tests build a fixture database from `tests/fixtures/example.json`.
 
+## Gotchas
+
+- Paths to getjo and private data are absolute. Never use relative paths such as `../getjo`:
+  the code runs from dev3 worktrees, where relative paths point elsewhere.
+- In a worktree, run the dashboard on a port other than 8765 (the real one runs there).
+- On example data, set `PREP_ASSISTANT_TASK=`, `PREP_PREP_ASSISTANT_TASK=` and `PREP_WORKER_*=` to
+  empty, or the code messages the real assistants and workers.
+- Personal working preferences live in `CLAUDE.local.md` (gitignored; dev3 links it into each
+  worktree). Read it when present.
+
 ## Private files (gitignored, never committed)
 
 `cv.md`, `cv-facts.md`, `notes/` (including `notes/criteria.md`), `sessions/`, `companies/`, `fit/`, `cv-tailored/`, `cv-history/`, `learn/`, `mock-interview-kit.md`, `stories.md`, `gaps.md`,
 `design-cases.md`, `*.docx`, `*.xlsx`, `*.pdf`, `data/*`, `*.db`, `config/settings.toml`, `.env`,
-`.claude/skills/board/`.
+`.claude/skills/board/`, `CLAUDE.local.md`.
 They live in the folder named by `private_dir`. Committed templates use the `.example` suffix
-(`cv.example.md`, `cv-facts.example.md`, `criteria.example.md`, `learn.example.md`, `config/settings.example.toml`). `prep/privacy.py` enforces the list.
+(`cv.example.md`, `cv-facts.example.md`, `criteria.example.md`, `learn.example.md`, `config/settings.example.toml`).
 
 ## Layout
 
 ```
-prep/        config.py (settings), db.py (prep.db schema + queries), getjo.py (read-only getjo view),
-             cli.py (commands used by skills), stats.py (Pipeline stats numbers), charts.py (SVG charts), web.py (dashboard server),
-             research.py (agent result files), cvfile.py (master CV: versions, skills, diff),
-             md.py (safe Markdown subset), cvpdf.py + cv_template.html (CV as PDF: one column, skills first, WeasyPrint),
-             cvcheck.py (tailored CV rule checks, verdict, changes vs cv.md),
-             cveval.py (AI check of a tailored CV: grounding, fit, skim, editorial and grammar, from the agent's .eval.md),
-             tailorplan.py (the tailoring plan written before a tailored CV: sections, questions, answers),
-             cvedit.py (the panel's CV editor: in-place saves with undo, sent version frozen, %% comments),
-             criteria.py (the private criteria file: gates and ranking), decision.py (the job panel's red flags and
-             recruiter-call questions), search.py (gate, ranking, Top 5 picks,
-             company list import; New offers' Top 5 this week),
-             assistant.py (optional dev3 message to a standing agent: /ask, /research, /reply, /learn-ask; picks among several workers),
-             workers.py (Workers sidebar and Run history: each worker's state, queue and runs; no message text or pay),
-             learn.py (Learn tracks, chapters, cards: done or to do), learnnotes.py (Learn notes files),
-             explainers.py (Learn explainer pages: private files, getjo staleness check, read only),
-             evals.py (Evals page: getjo's eval catalogue and results files, read only),
-             static/style.css + app.js + vim.js (Learn editor's vim keys) + explainer.css/.js (shared by explainer pages), seed_example.py (example dbs), privacy.py (tracked-file check),
-             docs_check.py (docs in step with the code: coverage, links, changed code needs its page)
-.claude/skills/  today/, applied/, stage/, task/, research/, ask/, reply/, learn-ask/, debrief/, explainer/, docs-sync/ — each SKILL.md calls python -m prep.cli <command>
-.claude/settings.json  SessionStart hook: read-only `prep.cli queue` (pending research, briefs, thread, draft and Learn messages, worker routing; ids only)
-tests/       unit tests; fixtures/example.json holds made-up data (fictional companies only)
-config/      settings.example.toml (committed template), settings.toml (optional, gitignored)
-scripts/     pre-commit (privacy check on staged files), screenshots.py (retake docs screenshots on example data)
-.github/workflows/  docs.yml (docs check on every pull request)
-launchd/     uk.inter-prep.dashboard.plist.example (keeps the dashboard running; install steps in docs/usage.md)
-docs/        ROADMAP.md (phases + acceptance), how-it-works.md (overview: system diagram, key flows, data model),
-             reference/ (one page per area: applications, assistants, research, cvs, practice, learn, dashboard,
-             routes, database, evals, metrics, configuration), usage.md (setup and reference),
-             learn-format.md (Markdown format of `cards import`; example: learn.example.md), screenshots/
-data/        local databases (gitignored)
-requirements.txt  pinned third-party libraries (WeasyPrint); install into a venv
+prep/            the package: cli.py (commands the skills call), web.py (dashboard server), db.py (schema,
+                 allowed values), static/ (CSS, JS); docs/docs-map.json says which doc page owns each module
+.claude/skills/  one folder per skill; each SKILL.md calls python -m prep.cli <command>
+.claude/settings.json  hooks: SessionStart queue line; PreToolUse privacy check before commit, push, PR
+tests/           unit tests; fixtures/example.json holds made-up data (fictional companies only)
+scripts/         pre-commit and claude_privacy_hook.py (privacy checks), screenshots.py (docs screenshots)
+docs/            how-it-works.md (overview), reference/ (one page per area), usage.md (setup, every command),
+                 ROADMAP.md (phases + acceptance)
+config/ launchd/ data/ requirements.txt   settings template, dashboard launchd job, local databases, pins
 ```
 
 ## Writing the docs
@@ -123,72 +164,14 @@ requirements.txt  pinned third-party libraries (WeasyPrint); install into a venv
 
 ## Commands
 
-- Tests: `python -m unittest` (includes the docs check)
+Every `prep.cli` command, with what it does: `docs/usage.md` ("Commands") and the reference pages.
+Each skill's `SKILL.md` lists the commands it uses. For building and checking:
+
+- Tests: `python -m unittest` (includes the docs check and the privacy check)
 - Docs check: `python -m prep.docs_check [--changed origin/main]`; screenshots: `python scripts/screenshots.py`
-- Daily brief: `python -m prep.cli today`
-- Record an application: `python -m prep.cli applied --job-id ID --next-action "..." --next-date +7`
-- Applications: `python -m prep.cli apps`, `python -m prep.cli update ID --status ... [--comment ...]`,
-  `python -m prep.cli update ID --employer-kind product|client|unknown` (in-house product vs client delivery; unknown clears it;
-  the company research sets it when unknown),
-  `python -m prep.cli comment ID "..."`
-- Tasks: `python -m prep.cli task add|list|done`
-- Gaps: `python -m prep.cli gap add|list|close` (each named gap gets one drill task; closing a gap completes it)
-- Debrief of a real interview (used by /debrief): `python -m prep.cli debrief --app ID [--stage S]
-  [--questions T] [--went-well T] [--to-improve T] [--gap TEXT ...] --transcript`
-  (transcript on stdin, saved under `private_dir/sessions/`)
-- Dashboard: `python -m prep.web [--port 8765]` (binds 127.0.0.1 only); Evals at `/evals` reads `getjo_repo`'s
-  `evals/` (example: `PREP_GETJO_REPO=$PWD/data/example-getjo-repo` after `seed_example`)
-- Example data: `python -m prep.seed_example`, then
-  `PREP_ASSISTANT_TASK= PREP_PREP_ASSISTANT_TASK= PREP_WORKER_RESEARCH= PREP_WORKER_COMMS= PREP_DB=data/example.db PREP_GETJO_DB=$PWD/data/example-getjo.db python -m prep.cli today` or
-  `... python -m prep.web --port 8766` (use a port other than 8765 in worktrees;
-  the empty `PREP_ASSISTANT_TASK=`, `PREP_PREP_ASSISTANT_TASK=` and `PREP_WORKER_*=` keep it from messaging the real assistants and workers)
-- Learn cards: `python -m prep.cli tracks list|add`, `cards add` (JSON on stdin or `--file`),
-  `cards import FILE [--dry-run]` (Markdown, `docs/learn-format.md`; real files in `private_dir/learn/`),
-  `cards gaps [--gap ID ...] [--app ID]` (read-only drafts for open gaps; saved with `cards add`
-  after the user confirms), `cards list [--track T] [--todo|--done]`, `cards show ID`, `cards done ID`, `cards undo ID`, `cards delete ID`;
-  `learn-notes CARD_ID|all [--show | --append [TEXT]]` (the Learn page's Notes, private_dir/notes/learn/),
-  `learn-notes answer CARD_ID --show` (the card's Your answer, read only)
-- Learn Assistant (used by /learn-ask; the Learn page's Learn Assistant box, pinged to `prep_assistant_task`):
-  `python -m prep.cli learn-thread show MSG [--claim]`, `learn-thread reply --to MSG` (text on stdin),
-  `learn-thread pending`
-- Feedback for getjo: `python -m prep.cli feedback export [--out PATH]`
-- Research queue: `python -m prep.cli queue` (read-only), `research next|queue|save`, `fit save APP` (or `fit save --job ID` for a job offer not tracked yet; Interested takes it over),
-  `research block APP [--kind K] --reason R` / `brief block --job ID --reason R` (the worker cannot do it; shown in
-  the Workers sidebar and Run history, `/runs`)
-- Applications Assistant box (used by /ask): `python -m prep.cli thread show [APP | --job ID | --message MSG] [--claim]`
-  (no APP: the whole search; `--job`: a job offer not yet tracked),
-  `thread reply --to MSG [--draft reply|chase|thanks --channel C --subject S --note N]` (a draft asked for in
-  plain words: shown with Copy), `thread close MSG` (a waiting message left without a reply), `thread pending`, `review [--all]` (top 3 open tasks in review order)
-- Tailoring plan (used by /research and /ask): `python -m prep.cli plan path|save|show APP`, `plan answer APP N [--to MSG]`
-  (answer on stdin), `plan write APP` (agreed: queue the CV); `style add [--app APP]` (approved wording to `_style.md`)
-- Tailored CV (used by /research and /ask): `python -m prep.cli tailor path APP [--role-short X] [--copy]`, then
-  `tailor save APP [--to MSG]` (note on stdin; also makes the PDF and checks it); `tailor pdf APP [--version N]`;
-  `tailor check APP [--version N]` (checks a version again without WeasyPrint);
-  `tailor eval APP [--version N]` (stores the AI check queued by the panel's AI check button, written in a separate pass);
-  `cv sent APP FILE_NAME`; in-place revisions: `tailor draft APP`, `tailor edit APP [--to MSG]` (note on stdin),
-  `tailor undo APP`
-- PDF of any CV Markdown: `.venv/bin/python -m prep.cvpdf cv.example.md data/example-cv.pdf` (`--html` prints the HTML)
-- Agent edits (used by /ask): `task edit|delete`, `comments list|amend|remove`, `skip APP --reason R`
-- Notes (used by /ask and /research; the panel's Notes card): `python -m prep.cli notes APP [--show | --append [TEXT]]`
-  (append text on stdin when TEXT is left out; adds a dated "Agent" block, never rewrites, refuses pay)
-- Master CV (used by /ask, My CV panel): `python -m prep.cli cv show|skills|history|draft`,
-  `cv save --note "..." [--to MSG]` (backup first, atomic), `cv restore V`, `cv diff V`;
-  `thread show --cv [--claim]`
-- Top 5 this week (used by /research; New offers): `python -m prep.cli top`, `screen save --job ID` (TOML on stdin,
-  or a `+++` block before a brief), `company check --job ID`, `company set NAME --interviews yes|no|unknown`,
-  `companies import FILE` (a researched company list; private), `research save --job ID` (profile, no tier).
-  Criteria: `criteria_file`, default `private_dir/notes/criteria.md` (example: `criteria.example.md`, demo with
-  `PREP_CRITERIA_FILE=$PWD/criteria.example.md`); pay only pass / fail / unknown
-- Job briefs (used by /research and /ask): `python -m prep.cli brief next`, `brief save (--job ID | APP)` (text on
-  stdin), `brief show`, `brief queue [--redo]`; `thread show --message MSG` prints a comparison (`/ask compare MSG`)
-- Draft a reply (used by /reply; recruiter messages pasted in, nothing sent): `python -m prep.cli reply show MSG [--claim]`,
-  `reply save --to MSG [--subject S] [--note N]` (the draft on stdin; email needs a subject); routed to
-  `[workers] comms`, else `assistant_task`
-- Recruiters' invitations (used by /reply; the Applications Assistant box with Recruiter message on):
-  `python -m prep.cli invite save --to MSG --company C --role R [--location L]` (the job named: recorded at
-  Interested, source "LinkedIn (recruiter)"; screen TOML on stdin) or `--missing company,description,…`
-  (the reply asks for it), `--invite N` for the recruiter's answer to an earlier one; `invite list`
-- Learn explainers (used by /explainer via /learn-ask; the Learn page's Explainer): `python -m prep.cli explainers path CARD`,
-  `explainers save CARD --snippet FILE:QUALNAME ...` (sidecar: getjo commit + hashes, computed by Hirey),
-  `explainers check [--card ID]` (read only; exit 1 when any changed); getjo checkout from `getjo_repo`
 - Privacy check: `python -m prep.privacy` (tracked files) or `--staged`
+- Example data: `python -m prep.seed_example`, then
+  `PREP_ASSISTANT_TASK= PREP_PREP_ASSISTANT_TASK= PREP_WORKER_RESEARCH= PREP_WORKER_COMMS= PREP_DB=data/example.db PREP_GETJO_DB=$PWD/data/example-getjo.db python -m prep.web --port 8766`
+  (or `python -m prep.cli today` in place of `prep.web`); Evals: add `PREP_GETJO_REPO=$PWD/data/example-getjo-repo`;
+  criteria: add `PREP_CRITERIA_FILE=$PWD/criteria.example.md`
+- CV PDF of any Markdown: `.venv/bin/python -m prep.cvpdf cv.example.md data/example-cv.pdf` (`--html` prints the HTML)

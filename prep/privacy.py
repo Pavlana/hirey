@@ -15,7 +15,7 @@ FORBIDDEN = (
     "cv.md", "cv-facts.md", "*.docx", "*.xlsx", "*.pdf", "*.db", "*.db-journal", "*.db-wal", "*.db-shm",
     "data/*", "notes/*", "sessions/*", "companies/*", "fit/*", "cv-tailored/*", "cv-history/*", "learn/*", "config/settings.toml", ".claude/skills/board/*",
     "mock-interview-kit.md", "stories.md", "gaps.md", "design-cases.md",
-    ".env", ".env.*",
+    ".env", ".env.*", "CLAUDE.local.md",
 )
 ALLOWED = ("*.example.md", "*.example.toml", ".env.example", "data/.gitkeep")
 
