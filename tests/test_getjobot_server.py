@@ -1,6 +1,7 @@
 import asyncio
 import importlib.util
 import json
+import sqlite3
 import unittest
 from contextlib import closing
 from unittest import mock
@@ -75,3 +76,10 @@ class ServerTest(IsolatedTestCase):
             result = self.ask("call_tool", "list_applications", {"stage": "banana"})
         self.assertTrue(result.is_error)
         query.assert_not_called()
+
+    def test_database_error_logs_its_type_and_hides_its_text(self) -> None:
+        with mock.patch("getjobot.queries.new_offers", side_effect=sqlite3.OperationalError("no such column: secret")), \
+                self.assertLogs("getjobot", "ERROR") as logs:
+            result = self.ask("call_tool", "new_offers", {})
+        self.assertIn("OperationalError", logs.output[0])
+        self.assertNotIn("secret", str(logs.output) + str(result))

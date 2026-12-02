@@ -79,6 +79,7 @@ def reporting(tool: str) -> Iterator[None]:
     except getjo.GetjoUnavailable as e:
         raise ToolError("getjo's jobs database is not available") from e
     except sqlite3.Error as e:
+        log.error("%s failed: %s", tool, type(e).__name__)
         raise ToolError("the database could not be read") from e
     except Exception as e:
         log.error("%s failed: %s", tool, type(e).__name__)

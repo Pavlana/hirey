@@ -84,8 +84,8 @@ folder must be writable. `immutable=1` is not used: it misses changes still in t
 
 ## Logs and errors
 
-Stdout carries the MCP messages, so logs go to stderr: the tool name, its time and, for a bug, the error's
-type. The SDK's own logs are off, because its tracebacks may hold database values. An argument outside its
+Stdout carries the MCP messages, so logs go to stderr: the tool name, its time and, for a database error
+or a bug, the error's type (never its text). The SDK's own logs are off, because its tracebacks may hold database values. An argument outside its
 limits is refused before the tool runs, with an error the model can read and correct.
 
 ## Install and run
