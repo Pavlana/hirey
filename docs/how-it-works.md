@@ -28,6 +28,7 @@ separate project that scores public job posts.
   - [F. Master CV to tailored CV](#f-master-cv-to-tailored-cv)
   - [G. Workers sidebar and run history](#g-workers-sidebar-and-run-history)
   - [H. Evals](#h-evals)
+  - [I. GetJoBot: asking through MCP](#i-getjobot-asking-through-mcp)
 - [Data model](#data-model)
 - [Configuration](#configuration)
 - [Boundaries and safety](#boundaries-and-safety)
@@ -96,6 +97,7 @@ flowchart TD
 | Learn | tracks, chapters, cards; notes files; explainers | `prep/learn.py`, `prep/learnnotes.py`, `prep/explainers.py` |
 | Evals reader | getjo's eval catalogue and results files, read only | `prep/evals.py` |
 | Search gate | criteria file, gate, ranking, Top 5 picks | `prep/criteria.py`, `prep/search.py` |
+| GetJoBot | read-only MCP server over prep.db and jobs.db | `getjobot/` |
 | Pipeline stats | application numbers | `prep/stats.py`, `prep/charts.py` |
 | Markdown | safe, escaped Markdown subset | `prep/md.py` |
 | Settings | TOML settings and env overrides | `prep/config.py` |
@@ -329,6 +331,21 @@ flowchart TD
 
 Reference: [evals.md](reference/evals.md).
 
+### I. GetJoBot: asking through MCP
+
+```mermaid
+flowchart LR
+    client["MCP client<br/>Claude Code, MCP Inspector"] -->|"JSON over stdin: tools/call"| server["getjobot/server.py<br/>checks the arguments"]
+    server -->|"function call"| queries["getjobot/queries.py<br/>fixed columns"]
+    queries -->|"mode=ro"| prepdb[("prep.db")]
+    queries -->|"mode=ro"| jobsdb[("getjo jobs.db")]
+    server -->|"JSON over stdout: rows"| client
+```
+
+- The client starts the server; there is no port. Nothing is written; the user's own pay and job descriptions never leave.
+
+Reference: [getjobot.md](reference/getjobot.md).
+
 ## Data model
 
 The main tables and how they link. Every table and column is in
@@ -432,6 +449,7 @@ Every key, env var and the launchd job: [configuration.md](reference/configurati
 | [database.md](reference/database.md) | every table, allowed values, migrations |
 | [evals.md](reference/evals.md) | getjo's eval catalogue, run details, history, file safety |
 | [metrics.md](reference/metrics.md) | Pipeline stats: the page and the definitions behind its numbers |
+| [getjobot.md](reference/getjobot.md) | the Hirey MCP server: tools, limits, read-only access |
 | [configuration.md](reference/configuration.md) | settings, env vars, launchd |
 
 ## Writing the docs

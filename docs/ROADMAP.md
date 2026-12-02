@@ -1,6 +1,6 @@
 # Roadmap
 
-Four phases as first planned, then agent-first work built outside them. Each phase ends when its
+Four phases as first planned, a fifth (GetJoBot), and agent-first work built outside them. Each phase ends when its
 acceptance criteria hold and `python -m unittest` passes in a fresh clone with no private files
 and no getjo present.
 
@@ -108,6 +108,26 @@ Acceptance:
 - Cards done and to do appear in `/today`.
 - The explainer route serves only files from the explainers folder, with its own CSP and sandbox;
   the staleness check reports up to date / changed / missing on a fixture repo, unit-tested.
+
+## Phase 5 — GetJoBot
+
+Status: in progress.
+
+New offers asked for from a Telegram chat: a bot on the Mac runs a Claude loop and calls a local,
+read-only MCP server over `prep.db` and getjo's `jobs.db`. Built in steps, the server first.
+
+- `getjobot/`: its own virtual environment and pinned libraries; `queries.py` (what may be read) and
+  `server.py` (the MCP tools, over stdio).
+- Tools return fixed columns. Pay is split: a figure advertised in a job title may be shown; the user's
+  own pay (`applications.pay`, the pay gate) and job descriptions are never returned.
+- Later steps: an agent loop in the terminal, a tool-choice eval, the Top 5 not sent before, the
+  Telegram bot for one chat, research requests with a confirm button.
+
+Acceptance of the server step:
+- An MCP client lists the tools and calls each one, with no AI involved, on example data.
+- Writes through either database connection fail; a missing database is an error, never created.
+- A fake pay figure planted in `applications.pay` and in a job description never comes out, unit-tested.
+- `python -m unittest` passes without the SDK (the server tests are skipped) and with it.
 
 ## Built outside the phases
 
