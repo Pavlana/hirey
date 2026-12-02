@@ -1,10 +1,10 @@
-# GetJoBot: the Hirey MCP server and the agent loop
+# GetJoBot: the Hirey MCP server, the agent loop and the Telegram bot
 
 [Overview](../how-it-works.md) · [Reference index](README.md)
 
 A local, read-only MCP server over `prep.db` and getjo's `jobs.db`. An MCP client (Claude Code, MCP
-Inspector, the agent loop, later the Telegram bot) starts it and calls its tools. The agent loop answers
-one question in the terminal with those tools. Code: `getjobot/`.
+Inspector, the agent loop) starts it and calls its tools. The agent loop answers one question with those
+tools, from the terminal or from the user's Telegram chat through the bot. Code: `getjobot/`.
 
 ## Contents
 
@@ -15,6 +15,7 @@ one question in the terminal with those tools. Code: `getjobot/`.
 - [Read-only databases](#read-only-databases)
 - [Logs and errors](#logs-and-errors)
 - [The agent loop](#the-agent-loop)
+- [The Telegram bot](#the-telegram-bot)
 - [Install and run](#install-and-run)
 
 ## The flow
@@ -45,6 +46,8 @@ The server has no port and no network: the client and the server talk over stdin
 | `getjobot/queries.py` | what may be read: read-only connections and fixed columns; standard library only |
 | `getjobot/server.py` | the MCP tools: descriptions, argument limits, reply shapes, error messages |
 | `getjobot/agent.py` | the agent loop and its command |
+| `getjobot/telegram.py` | the Telegram client: two methods, one chat; standard library only |
+| `getjobot/bot.py` | the Telegram bot: who is answered, the polling loop and its command |
 | `getjobot/requirements.txt` | the `mcp` and `anthropic` SDKs and everything they bring, pinned, for `getjobot/.venv` only |
 | `getjobot/labs/` | hands-on sheets on example data |
 
@@ -129,18 +132,67 @@ answers. If the sixth reply still asks for tools they are not run, and a fixed m
 `--trace` prints the system prompt, the tools and every message to stderr. It is refused unless both
 databases are `data/example.db` and `data/example-getjo.db`.
 
+## The Telegram bot
+
+```mermaid
+sequenceDiagram
+    participant T as Telegram
+    participant B as bot.py
+    participant A as agent.py
+    loop "until stopped"
+        B->>T: "getUpdates, wait up to 50 s"
+        T-->>B: "messages"
+        B->>T: "confirm them"
+        B->>B: "the user's private chat? if not, drop"
+        B->>A: "question"
+        A-->>B: "answer"
+        B->>T: "sendMessage to the one chat"
+    end
+```
+
+The bot asks Telegram for messages (long polling), so it has no public address and opens no port. It uses
+getjo's bot account: getjo only sends to it.
+
+### Who is answered
+
+`GETJOBOT_CHAT_ID` is the user's id. A message counts only when it is in a private chat and both its chat
+and its sender are that id. Every other message is dropped: no reply, no call to Claude, and the log says
+only `ignored a message`. The client sends to that id alone; its `send` takes no chat.
+
+### What a message does
+
+- **Each message is a separate question**, answered one at a time by the agent loop. Nothing is remembered.
+- **Confirmed before answered.** After a crash a question is lost, never asked and paid for twice.
+- **Messages sent while the bot was off are dropped** at the start. While the Mac sleeps the bot only
+  pauses, so a message sent then is answered when it wakes.
+- `/start` and messages without text get a fixed reply, with no call to Claude.
+- An answer takes at most 300 seconds; a longer one is stopped with a message.
+- Replies are plain text without link previews, split when longer than Telegram allows (4096).
+
+### Errors
+
+- Claude or the server fails: a short reply, and the bot goes on.
+- Telegram cannot be reached or is busy: tried again after 5 seconds, then longer, up to 60 (or as long as
+  Telegram asks).
+- A reply that cannot be sent is logged, and not sent again.
+- Telegram answers 401 or 404 (wrong token) or 409 (another program polls the same bot, or a webhook is
+  set): the bot stops with one line and exit code 1. A missing or wrong setting is exit code 2.
+
+Logs hold tool names, timings and error types: never a message, the chat id or the token. Telegram's bot
+chats are not end-to-end encrypted, so questions and answers are readable by Telegram.
+
 ## Install and run
 
 ```bash
 /opt/homebrew/bin/python3.14 -m venv getjobot/.venv
 getjobot/.venv/bin/pip install -r getjobot/requirements.txt
 getjobot/.venv/bin/python -m unittest tests.test_getjobot_queries tests.test_getjobot_server \
-  tests.test_getjobot_agent
+  tests.test_getjobot_agent tests.test_getjobot_telegram tests.test_getjobot_bot
 ```
 
 The client runs `getjobot/.venv/bin/python -m getjobot.server` from the repository root (or with
 `PYTHONPATH` set to it). Settings are Hirey's own ([configuration.md](configuration.md)). Without the SDKs,
-`python -m unittest` skips the server and agent tests. Trying it on example data:
+`python -m unittest` skips the server, agent and bot tests. Trying it on example data:
 [lab 1](../../getjobot/labs/1-mcp-server.md).
 
 The key lives in a private file outside the repository, for example `~/.config/inter_prep/getjobot.env`
@@ -152,4 +204,12 @@ python3 -m prep.seed_example
 set -a; . ~/.config/inter_prep/getjobot.env; set +a
 PREP_DB=$PWD/data/example.db PREP_GETJO_DB=$PWD/data/example-getjo.db \
   getjobot/.venv/bin/python -m getjobot.agent --trace "any new jobs?"
+```
+
+The bot needs two more lines in the same file, `GETJOBOT_TELEGRAM_TOKEN=...` (the bot account's token) and
+`GETJOBOT_CHAT_ID=...` (the user's own numeric id). It runs until Ctrl-C, and each question is a paid call:
+
+```bash
+set -a; . ~/.config/inter_prep/getjobot.env; set +a
+getjobot/.venv/bin/python -m getjobot.bot
 ```

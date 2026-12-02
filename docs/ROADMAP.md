@@ -121,8 +121,9 @@ read-only MCP server over `prep.db` and getjo's `jobs.db`. Built in steps, the s
 - Tools return fixed columns. Pay is split: a figure advertised in a job title may be shown; the user's
   own pay (`applications.pay`, the pay gate) and job descriptions are never returned.
 - `agent.py`: a hand-written agent loop in the terminal, at most 6 rounds, no agent framework.
-- Later steps: a tool-choice eval, the Top 5 not sent before, the
-  Telegram bot for one chat, research requests with a confirm button.
+- `telegram.py` and `bot.py`: a Telegram bot for the user's own chat over the agent loop and its two tools, by
+  long polling.
+- Later steps: a tool-choice eval, the Top 5 not sent before, research requests with a confirm button.
 
 Acceptance of the server step:
 - An MCP client lists the tools and calls each one, with no AI involved, on example data.
@@ -135,6 +136,12 @@ Acceptance of the agent loop step:
 - `--trace` prints each message, is off by default and is refused unless both databases are the example ones.
 - Logs hold tool names and timings only; the API key is not passed to the server process.
 - Tests use no network; the planted fake pay never reaches Claude or the trace.
+
+Acceptance of the Telegram bot step:
+- A text in the user's own chat is answered there; replies go to that chat id only and no port is opened.
+- A message from anyone else, or in a group, gets no reply and costs no Claude call.
+- A failure gives a short reply or a log line and the bot goes on; a wrong token or a second poller stops it.
+- Logs never hold a message, the chat id or the token; tests use no network.
 
 ## Built outside the phases
 
