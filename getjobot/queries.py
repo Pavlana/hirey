@@ -13,6 +13,7 @@ from prep import db, getjo
 from prep.config import Settings
 
 OFFER_COLUMNS = ("id", "company", "title", "location", "url", "score", "first_seen", "posted_at", "expires_at")
+APPLICATION_COLUMNS = ("id", "company", "role", "status", "tier", "link", "date_applied", "last_contact")
 
 
 class PrepUnavailable(Exception):
@@ -35,3 +36,12 @@ def new_offers(settings: Settings, min_score: int, limit: int) -> dict:
         found = getjo.matches(jobs, db.excluded_job_ids(prep), min_score)
     offers = [{column: job[column] for column in OFFER_COLUMNS} for job in found[:limit]]
     return {"total": len(found), "offers": offers}
+
+
+def list_applications(settings: Settings, stage: str) -> dict:
+    """The applications at `stage` (a db.APPLICATION_STATUSES value), last changed first: `total` and
+    `applications` (APPLICATION_COLUMNS only)."""
+    with closing(connect_prep_ro(settings.prep_db)) as prep:
+        rows = prep.execute(f"SELECT {', '.join(APPLICATION_COLUMNS)} FROM applications WHERE status = ? "
+                            "ORDER BY updated_at DESC, id DESC", (stage,)).fetchall()
+    return {"total": len(rows), "applications": [dict(row) for row in rows]}
