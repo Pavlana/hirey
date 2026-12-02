@@ -96,12 +96,17 @@ Passing unit tests is not "done". A change is done when it has been run the way 
   is pinned to an exact version in `requirements.txt`, and the PR that adds it says why.
   Frameworks, ORMs and pydantic stay out. Today: WeasyPrint, for the tailored CV PDF only
   (`prep/cvpdf.py` imports it lazily, so everything else runs without it).
+- Exception: `getjobot/` may use the official `mcp` and `anthropic` SDKs (they bring pydantic), in its
+  own virtual environment `getjobot/.venv`, with every package pinned exactly in
+  `getjobot/requirements.txt`. Nothing in `prep/` imports them.
 - Type hints on public functions. Small functions. No abstractions before two real uses.
 - Settings are read with `tomllib` from `$INTERPREP_SETTINGS`, else `config/settings.toml`
   (gitignored, per-checkout override), else `~/.config/inter_prep/settings.toml` (the normal
   place: shared by worktrees, launchd and the app, no env vars needed). Env vars override keys.
 - Logging with `logging` to stdout. Never log CV text, personal notes, pay, agent-thread messages
   or request bodies.
+- Exception: the GetJoBot server logs to stderr, because stdout carries the MCP messages. Tool names
+  and timings only.
 - The dashboard never renders `applications.pay` and escapes every database value.
   Agent-thread messages are shown verbatim, so they may contain pay the user pasted.
 - Pay/salary is stored only in the local database: `applications.pay`, and agent-thread messages
