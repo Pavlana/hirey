@@ -33,7 +33,7 @@
      "docs": ["docs/usage.md", "docs/reference/*.md", "docs/screenshots/*"]},
     {"name": "Docs tooling", "code": ["prep/docs_check.py", "docs/docs-map.json", ".github/workflows/*", "scripts/screenshots.py"],
      "docs": ["docs/reference/README.md", "CLAUDE.md"]},
-    {"name": "GetJoBot: the MCP server", "code": ["getjobot/*.py", "getjobot/requirements.txt"],
+    {"name": "GetJoBot: the MCP server and the agent loop", "code": ["getjobot/*.py", "getjobot/requirements.txt"],
      "docs": ["docs/reference/getjobot.md"]},
     {"name": "Skills: Applications Assistant and Comms", "code": [".claude/skills/ask/*", ".claude/skills/reply/*", ".claude/skills/today/*"],
      "docs": ["docs/reference/assistants.md", "docs/usage.md"]},

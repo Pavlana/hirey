@@ -105,8 +105,8 @@ Passing unit tests is not "done". A change is done when it has been run the way 
   place: shared by worktrees, launchd and the app, no env vars needed). Env vars override keys.
 - Logging with `logging` to stdout. Never log CV text, personal notes, pay, agent-thread messages
   or request bodies.
-- Exception: the GetJoBot server logs to stderr, because stdout carries the MCP messages. Tool names
-  and timings only.
+- Exception: the GetJoBot server and agent log to stderr, because stdout carries the MCP messages and
+  the answer. Tool names and timings only; the agent's `--trace` prints messages on example data only.
 - The dashboard never renders `applications.pay` and escapes every database value.
   Agent-thread messages are shown verbatim, so they may contain pay the user pasted.
 - Pay/salary is stored only in the local database: `applications.pay`, and agent-thread messages

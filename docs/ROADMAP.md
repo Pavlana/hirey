@@ -120,7 +120,8 @@ read-only MCP server over `prep.db` and getjo's `jobs.db`. Built in steps, the s
   `server.py` (the MCP tools, over stdio).
 - Tools return fixed columns. Pay is split: a figure advertised in a job title may be shown; the user's
   own pay (`applications.pay`, the pay gate) and job descriptions are never returned.
-- Later steps: an agent loop in the terminal, a tool-choice eval, the Top 5 not sent before, the
+- `agent.py`: a hand-written agent loop in the terminal, at most 6 rounds, no agent framework.
+- Later steps: a tool-choice eval, the Top 5 not sent before, the
   Telegram bot for one chat, research requests with a confirm button.
 
 Acceptance of the server step:
@@ -128,6 +129,12 @@ Acceptance of the server step:
 - Writes through either database connection fail; a missing database is an error, never created.
 - A fake pay figure planted in `applications.pay` and in a job description never comes out, unit-tested.
 - `python -m unittest` passes without the SDK (the server tests are skipped) and with it.
+
+Acceptance of the agent loop step:
+- A question typed in the terminal starts the server and prints Claude's answer, after at most 6 calls to Claude.
+- `--trace` prints each message, is off by default and is refused unless both databases are the example ones.
+- Logs hold tool names and timings only; the API key is not passed to the server process.
+- Tests use no network; the planted fake pay never reaches Claude or the trace.
 
 ## Built outside the phases
 
