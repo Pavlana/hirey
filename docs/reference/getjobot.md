@@ -1,9 +1,10 @@
-# GetJoBot: the Hirey MCP server
+# GetJoBot: the Hirey MCP server and the agent loop
 
 [Overview](../how-it-works.md) · [Reference index](README.md)
 
 A local, read-only MCP server over `prep.db` and getjo's `jobs.db`. An MCP client (Claude Code, MCP
-Inspector, later the Telegram bot) starts it and calls its tools. Code: `getjobot/`.
+Inspector, the agent loop, later the Telegram bot) starts it and calls its tools. The agent loop answers
+one question in the terminal with those tools. Code: `getjobot/`.
 
 ## Contents
 
@@ -13,6 +14,7 @@ Inspector, later the Telegram bot) starts it and calls its tools. Code: `getjobo
 - [What is never returned](#what-is-never-returned)
 - [Read-only databases](#read-only-databases)
 - [Logs and errors](#logs-and-errors)
+- [The agent loop](#the-agent-loop)
 - [Install and run](#install-and-run)
 
 ## The flow
@@ -34,7 +36,7 @@ sequenceDiagram
     S-->>C: "total and offers"
 ```
 
-There is no port and no network: the client and the server talk over stdin and stdout.
+The server has no port and no network: the client and the server talk over stdin and stdout.
 
 ## Files
 
@@ -42,7 +44,8 @@ There is no port and no network: the client and the server talk over stdin and s
 | --- | --- |
 | `getjobot/queries.py` | what may be read: read-only connections and fixed columns; standard library only |
 | `getjobot/server.py` | the MCP tools: descriptions, argument limits, reply shapes, error messages |
-| `getjobot/requirements.txt` | the `mcp` SDK and everything it brings, pinned, for `getjobot/.venv` only |
+| `getjobot/agent.py` | the agent loop and its command |
+| `getjobot/requirements.txt` | the `mcp` and `anthropic` SDKs and everything they bring, pinned, for `getjobot/.venv` only |
 | `getjobot/labs/` | hands-on sheets on example data |
 
 `server.py` calls `queries.py`, never the reverse, so the data rules are tested without the SDK.
@@ -90,15 +93,63 @@ Stdout carries the MCP messages, so logs go to stderr: the tool name, its time a
 or a bug, the error's type (never its text). The SDK's own logs are off, because its tracebacks may hold database values. An argument outside its
 limits is refused before the tool runs, with an error the model can read and correct.
 
+## The agent loop
+
+```mermaid
+sequenceDiagram
+    participant U as terminal
+    participant A as agent.py
+    participant S as server.py
+    participant C as Claude API
+    U->>A: "question"
+    A->>S: "start, tools/list"
+    S-->>A: "tools"
+    loop "at most 6 rounds"
+        A->>C: "system prompt, tools, all messages so far"
+        C-->>A: "tool requests"
+        A->>S: "tools/call, one by one"
+        S-->>A: "rows or an error"
+    end
+    C-->>A: "answer"
+    A-->>U: "answer on stdout"
+```
+
+A round is one call to Claude. Claude asks for tools; the program runs them. The loop ends when Claude
+answers. If the sixth reply still asks for tools they are not run, and a fixed message is printed.
+
+- **One question per run.** Nothing is kept between runs.
+- **Model:** `claude-sonnet-5-5`, or the one in `GETJOBOT_MODEL`. There is no fallback to another model.
+- **Tools** come from the server's own list, so a new tool needs no change here.
+- **Tool errors** (a bad argument, an unknown tool) go back to Claude, which can correct itself.
+- **Refusals, cut-off replies and API errors** give a short message. The exit code is 1 when Claude or the
+  server could not be used, 2 when the key is missing or `--trace` is refused.
+- **What leaves the Mac:** the question and the tools' rows go to the Claude API, and each run is paid.
+- **The key** is read from `ANTHROPIC_API_KEY`. The server process does not get it.
+
+`--trace` prints the system prompt, the tools and every message to stderr. It is refused unless both
+databases are `data/example.db` and `data/example-getjo.db`.
+
 ## Install and run
 
 ```bash
 /opt/homebrew/bin/python3.14 -m venv getjobot/.venv
 getjobot/.venv/bin/pip install -r getjobot/requirements.txt
-getjobot/.venv/bin/python -m unittest tests.test_getjobot_queries tests.test_getjobot_server
+getjobot/.venv/bin/python -m unittest tests.test_getjobot_queries tests.test_getjobot_server \
+  tests.test_getjobot_agent
 ```
 
 The client runs `getjobot/.venv/bin/python -m getjobot.server` from the repository root (or with
-`PYTHONPATH` set to it). Settings are Hirey's own ([configuration.md](configuration.md)). Without the SDK,
-`python -m unittest` skips the server tests. Trying it on example data:
+`PYTHONPATH` set to it). Settings are Hirey's own ([configuration.md](configuration.md)). Without the SDKs,
+`python -m unittest` skips the server and agent tests. Trying it on example data:
 [lab 1](../../getjobot/labs/1-mcp-server.md).
+
+The key lives in a private file outside the repository, for example `~/.config/inter_prep/getjobot.env`
+(one line, `ANTHROPIC_API_KEY=...`, readable only by its owner: `chmod 600`). One question on example data,
+which calls the paid API:
+
+```bash
+python3 -m prep.seed_example
+set -a; . ~/.config/inter_prep/getjobot.env; set +a
+PREP_DB=$PWD/data/example.db PREP_GETJO_DB=$PWD/data/example-getjo.db \
+  getjobot/.venv/bin/python -m getjobot.agent --trace "any new jobs?"
+```

@@ -21,7 +21,7 @@ commands, endpoints and edge cases. Start from the overview's diagrams, then com
 | [database.md](database.md) | every table, allowed values, migrations and backfills |
 | [evals.md](evals.md) | the Evals page: getjo's eval catalogue, run details, history, the promptfoo report, file safety |
 | [metrics.md](metrics.md) | Pipeline stats: the page and the definitions behind its numbers |
-| [getjobot.md](getjobot.md) | the Hirey MCP server: tools, what is never returned, read-only access, install |
+| [getjobot.md](getjobot.md) | the Hirey MCP server and the agent loop: tools, what is never returned, read-only access, install |
 | [configuration.md](configuration.md) | settings file lookup, every key and env var, launchd |
 
 Setup, demo data and day-to-day commands are in [usage.md](../usage.md). The Markdown format of

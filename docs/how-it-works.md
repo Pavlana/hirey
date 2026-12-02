@@ -97,7 +97,7 @@ flowchart TD
 | Learn | tracks, chapters, cards; notes files; explainers | `prep/learn.py`, `prep/learnnotes.py`, `prep/explainers.py` |
 | Evals reader | getjo's eval catalogue and results files, read only | `prep/evals.py` |
 | Search gate | criteria file, gate, ranking, Top 5 picks | `prep/criteria.py`, `prep/search.py` |
-| GetJoBot | read-only MCP server over prep.db and jobs.db | `getjobot/` |
+| GetJoBot | read-only MCP server over prep.db and jobs.db; agent loop in the terminal | `getjobot/` |
 | Pipeline stats | application numbers | `prep/stats.py`, `prep/charts.py` |
 | Markdown | safe, escaped Markdown subset | `prep/md.py` |
 | Settings | TOML settings and env overrides | `prep/config.py` |
@@ -335,14 +335,19 @@ Reference: [evals.md](reference/evals.md).
 
 ```mermaid
 flowchart LR
+    user["question in the terminal"] --> agent["getjobot/agent.py<br/>the loop, at most 6 rounds"]
+    agent <-->|"question and tool results / tool requests and answer"| claude["Claude API"]
+    agent -->|"start, tools/call"| server
     client["MCP client<br/>Claude Code, MCP Inspector"] -->|"JSON over stdin: tools/call"| server["getjobot/server.py<br/>checks the arguments"]
     server -->|"function call"| queries["getjobot/queries.py<br/>fixed columns"]
     queries -->|"mode=ro"| prepdb[("prep.db")]
     queries -->|"mode=ro"| jobsdb[("getjo jobs.db")]
     server -->|"JSON over stdout: rows"| client
+    server -->|"rows"| agent
 ```
 
-- The client starts the server; there is no port. Nothing is written; the user's own pay and job descriptions never leave.
+- The client starts the server; there is no port. The agent sends the question and the tools' rows to the Claude API.
+- Nothing is written; the user's own pay and job descriptions never leave.
 
 Reference: [getjobot.md](reference/getjobot.md).
 
