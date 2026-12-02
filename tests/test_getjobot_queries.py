@@ -71,3 +71,34 @@ class NewOffersTest(IsolatedTestCase):
         with self.assertRaises(queries.PrepUnavailable):
             self.offers()
         self.assertFalse(self.prep_db.exists())
+
+
+class ListApplicationsTest(IsolatedTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        with closing(db.connect(self.prep_db)) as conn:
+            for company, status in (("Acme Rockets", "applied"), ("Globex Labs", "to_apply"), ("Initech", "applied")):
+                app_id = db.add_application(conn, company, "Engineer", status=status, pay=FAKE_PAY, notes=FAKE_PAY,
+                                            contact="Example Recruiter", next_action=FAKE_PAY)
+                conn.execute("UPDATE applications SET updated_at = ? WHERE id = ?", (f"2026-01-0{app_id}", app_id))
+            conn.commit()
+
+    def list(self, stage: str) -> dict:
+        return queries.list_applications(load_settings(), stage)
+
+    def test_only_that_stage_last_changed_first(self) -> None:
+        found = self.list("applied")
+        self.assertEqual(found["total"], 2)
+        self.assertEqual([a["company"] for a in found["applications"]], ["Initech", "Acme Rockets"])
+
+    def test_no_applications_at_the_stage(self) -> None:
+        self.assertEqual(self.list("offer"), {"total": 0, "applications": []})
+
+    def test_fixed_columns(self) -> None:
+        self.assertEqual(set(self.list("to_apply")["applications"][0]),
+                         {"id", "company", "role", "status", "tier", "link", "date_applied", "last_contact"})
+
+    def test_planted_pay_notes_and_contact_never_come_out(self) -> None:
+        text = json.dumps(self.list("applied"), ensure_ascii=False)
+        self.assertNotIn("123,456", text)
+        self.assertNotIn("Example Recruiter", text)
