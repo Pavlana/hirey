@@ -2,6 +2,7 @@ import asyncio
 import importlib.util
 import json
 import unittest
+from contextlib import closing
 from unittest import mock
 
 from prep import db
@@ -56,3 +57,21 @@ class ServerTest(IsolatedTestCase):
             result = self.ask("call_tool", "new_offers", {})
         self.assertTrue(result.is_error)
         self.assertNotIn("123,456", str(result))
+
+    def test_stage_is_an_enum_of_the_allowed_values(self) -> None:
+        self.assertEqual(self.tool("list_applications").input_schema["properties"]["stage"]["enum"],
+                         list(db.APPLICATION_STATUSES))
+
+    def test_list_applications_returns_rows(self) -> None:
+        with closing(db.connect(self.prep_db)) as conn:
+            db.add_application(conn, "Initech", "Engineer", status="applied")
+            conn.commit()
+        result = self.ask("call_tool", "list_applications", {"stage": "applied"})
+        self.assertFalse(result.is_error)
+        self.assertEqual(result.structured_content["applications"][0]["company"], "Initech")
+
+    def test_bad_stage_is_refused_before_the_database_is_opened(self) -> None:
+        with mock.patch("getjobot.queries.list_applications") as query:
+            result = self.ask("call_tool", "list_applications", {"stage": "banana"})
+        self.assertTrue(result.is_error)
+        query.assert_not_called()
