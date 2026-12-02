@@ -431,7 +431,8 @@ Every key, env var and the launchd job: [configuration.md](reference/configurati
 - **getjo is read-only.** Its database is opened with `mode=ro`; its code is never imported. The `jobs`
   table shape is the only contract.
 - **Nothing is sent or applied.** Hirey never applies to a job, sends email or contacts anyone. Drafts
-  are copied and sent by the user.
+  are copied and sent by the user. The one exception: the GetJoBot bot replies in the user's own Telegram
+  chat, when asked there.
 - **Loopback only.** The dashboard binds to 127.0.0.1, checks the Host header and refuses cross-origin
   posts. It makes no outgoing requests besides the optional local `dev3 message`.
 - **The ping carries ids only**, never message text, form text or pay.
