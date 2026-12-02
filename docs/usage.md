@@ -323,7 +323,7 @@ rm ~/Library/LaunchAgents/uk.inter-prep.dashboard.plist
 
 The repository is public (on GitHub as Hirey); personal data stays local.
 
-- Personal files are gitignored and live in `private_dir`: `cv.md`, `cv-facts.md`, `cv-history/`,
+- Personal files are gitignored and live in `private_dir`: `cv.md`, `cv-facts.md`, `cv-final-proposed.md`, `cv-history/`,
   `cv-tailored/`, `companies/`, `fit/`, `notes/`, `sessions/`, `learn/`, `stories.md`, `gaps.md`,
   `design-cases.md`, `mock-interview-kit.md`, `*.docx`, `*.xlsx`, `*.pdf`, databases,
   `config/settings.toml`, `.env`, `.claude/skills/board/` and `CLAUDE.local.md`. `prep/privacy.py` holds the list;
