@@ -128,7 +128,7 @@ Passing unit tests is not "done". A change is done when it has been run the way 
 
 ## Private files (gitignored, never committed)
 
-`cv.md`, `cv-facts.md`, `notes/` (including `notes/criteria.md`), `sessions/`, `companies/`, `fit/`, `cv-tailored/`, `cv-history/`, `learn/`, `mock-interview-kit.md`, `stories.md`, `gaps.md`,
+`cv.md`, `cv-facts.md`, `cv-final-proposed.md`, `notes/` (including `notes/criteria.md`), `sessions/`, `companies/`, `fit/`, `cv-tailored/`, `cv-history/`, `learn/`, `mock-interview-kit.md`, `stories.md`, `gaps.md`,
 `design-cases.md`, `*.docx`, `*.xlsx`, `*.pdf`, `data/*`, `*.db`, `config/settings.toml`, `.env`,
 `.claude/skills/board/`, `CLAUDE.local.md`.
 They live in the folder named by `private_dir`. Committed templates use the `.example` suffix
