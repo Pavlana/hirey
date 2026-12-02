@@ -3,8 +3,7 @@
 Call the server without AI, use it from Claude Code, then break it. Made-up data only. No answers here:
 write a prediction before each command, run it, and explain any difference.
 
-Steps 1-3 and 5 use `new_offers`. Step 4 needs `list_applications(stage)`, which is written, tested and
-committed before the lab. Run everything from the repository root.
+Run everything from the repository root.
 
 ## 0. Set up
 

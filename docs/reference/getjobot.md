@@ -53,15 +53,19 @@ There is no port and no network: the client and the server talk over stdin and s
 | Tool | Arguments | Returns |
 | --- | --- | --- |
 | `new_offers` | `min_score` 0-10 (default 6), `limit` 1-25 (default 10) | `total` and `offers`, newest first |
+| `list_applications` | `stage`, one of the application statuses | `total` and `applications`, last changed first |
 
 `new_offers` lists open getjo jobs that are neither tracked nor decided, as New offers does before its own
 filters ([applications.md](applications.md)). Each offer has `id`, `company`, `title`, `location`, `url`,
 `score`, `first_seen`, `posted_at` and `expires_at`. `total` also counts the offers beyond `limit`.
 
+`list_applications` lists every application at one stage now ([allowed values](database.md)). Each has `id`,
+`company`, `role`, `status`, `tier`, `link`, `date_applied` and `last_contact`.
+
 ## What is never returned
 
 - The user's own pay: `applications.pay` and the pay gate's result.
-- Job descriptions and message text.
+- Job descriptions, message text, and an application's notes, contact and next action.
 
 Columns are chosen by name in `queries.py`, which is the safeguard. The reply shapes in `server.py`
 describe and check the reply, but do not filter it: the SDK also sends the reply as text, unfiltered.
