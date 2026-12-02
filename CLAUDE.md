@@ -26,7 +26,9 @@ The repository is public on GitHub. IMPORTANT, without exception:
   bodies and comments. The private files are listed below; `prep/privacy.py` enforces the list.
 - Never write pay anywhere but the local database (see Rules).
 - Never write to getjo's database: open it with SQLite URI `mode=ro`.
-- Never apply to jobs, send email or post anywhere.
+- Never apply to jobs, send email or post anywhere. Exception: `getjobot/bot.py` may reply in the
+  user's own Telegram chat, the one chat id in its private settings, to a message from that user in
+  it. It starts no conversation and writes to no other chat.
 - Never bind the dashboard to anything but loopback.
 - Never commit or push unless asked. Ask before anything outward-facing.
 
@@ -105,7 +107,7 @@ Passing unit tests is not "done". A change is done when it has been run the way 
   place: shared by worktrees, launchd and the app, no env vars needed). Env vars override keys.
 - Logging with `logging` to stdout. Never log CV text, personal notes, pay, agent-thread messages
   or request bodies.
-- Exception: the GetJoBot server and agent log to stderr, because stdout carries the MCP messages and
+- Exception: the GetJoBot server, agent and bot log to stderr, because stdout carries the MCP messages and
   the answer. Tool names and timings only; the agent's `--trace` prints messages on example data only.
 - The dashboard never renders `applications.pay` and escapes every database value.
   Agent-thread messages are shown verbatim, so they may contain pay the user pasted.
