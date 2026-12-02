@@ -96,8 +96,9 @@ def new_offers(
     """List open job offers that the user has not acted on yet (not tracked, applied to or skipped), newest first.
 
     Use it for questions such as "any new jobs?". `score` is how well the job matches the CV, 0 to 10.
-    `total` counts all matching offers, also those beyond `limit`. Says nothing about applications
-    already in progress.
+    `total` counts all matching offers, also those beyond `limit`. There is no filter by location, company
+    or title: to answer such a question, ask for limit 25 first, and if `total` is larger, say that some
+    offers were not checked. Says nothing about applications already in progress.
     """
     with reporting("new_offers"):
         return queries.new_offers(load_settings(), min_score, limit)
@@ -111,7 +112,8 @@ def list_applications(
     """List the user's own job applications that are at one stage now, last changed first.
 
     Use it for questions such as "what have I applied to?" or "which ones are at the recruiter call?".
-    Says nothing about job offers the user has not acted on.
+    Says nothing about job offers the user has not acted on, nor about offers skipped without an
+    application: at stage skipped it counts skipped applications only.
     """
     with reporting("list_applications"):
         return queries.list_applications(load_settings(), stage)

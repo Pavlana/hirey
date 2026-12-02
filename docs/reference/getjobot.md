@@ -58,9 +58,11 @@ There is no port and no network: the client and the server talk over stdin and s
 `new_offers` lists open getjo jobs that are neither tracked nor decided, as New offers does before its own
 filters ([applications.md](applications.md)). Each offer has `id`, `company`, `title`, `location`, `url`,
 `score`, `first_seen`, `posted_at` and `expires_at`. `total` also counts the offers beyond `limit`.
+There is no other filter, so the description asks the client to fetch 25 before filtering itself.
 
 `list_applications` lists every application at one stage now ([allowed values](database.md)). Each has `id`,
-`company`, `role`, `status`, `tier`, `link`, `date_applied` and `last_contact`.
+`company`, `role`, `status`, `tier`, `link`, `date_applied` and `last_contact`. An
+offer skipped without an application (`job_decisions`) is not counted at `skipped`.
 
 ## What is never returned
 
