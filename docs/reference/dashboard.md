@@ -332,7 +332,7 @@ interesting.
 - **2. Still unknown**: the same questions, read only (no Copy until it is Interested).
 - **3. Decide**: Interested · Skip; a skipped job shows "Skipped · reason" and Undo skip.
 - Opening it queues the job brief with its screen, the company check, the company research and the CV fit
-  with its recommendation, once, keyed by the job id (`web._queue_briefs`, `db.queue_job_fit` for an offer
+  with its recommendation, once, keyed by the job id (`prepare.queue_work`, `db.queue_job_fit` for an offer
   briefed before job fits). Nothing is tracked and no status changes; Interested hands the fit to the new
   application.
 - Interested (`/offers/interested`) and `/offers/apply` redirect to `/?app=ID` (JSON: `redirect`,

@@ -92,6 +92,7 @@ gitignored.
 |            | `python -m prep.cli research block APP [--kind K] --reason R` / `brief block (--job ID \| APP) --reason R` | Mark work the worker cannot do as blocked, with a reason (Workers sidebar, Run history) |
 |            | `python -m prep.cli brief next` / `brief save (--job ID \| APP)` / `brief show (--job ID \| APP)` / `brief queue (--job ID \| APP) [--redo]` | Job briefs: claim the oldest waiting one, store it (text on stdin), print it, or ask for one |
 |            | `python -m prep.cli screen save --job ID` / `company check --job ID` / `research save --job ID` | Top 5: a job's screen, its company's check and profile (TOML or file; [search.md](reference/search.md)) |
+|            | `python -m prep.cli prepare` | Queue the brief, screen, company research and CV fit of new offers without the page; ping the Research worker |
 |            | `python -m prep.cli top` / `company set NAME --interviews V` / `companies import FILE` / `companies list` | Top 5 this week; the user's call on a held company; import a researched company list |
 | `/research`, `/ask` | `python -m prep.cli tailor path APP [--role-short X] [--copy]` / `tailor save APP [--to MSG]` | Tailored CV: print the next version's file, then save it as a new version (note on stdin); saving also makes the PDF, runs the rule checks (the AI check is asked for with the card's button) |
 |            | `python -m prep.cli tailor pdf APP [--version N]`                    | The PDF of a tailored CV version (latest by default), beside its file |

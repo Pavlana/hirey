@@ -316,12 +316,20 @@ def decisions(conn: sqlite3.Connection) -> dict[str, dict]:
     return {**db.job_decisions(conn), **db.invite_decisions(conn)}
 
 
+def reserve_ids(rows: list[dict], decided: dict, n: int) -> list[str]:
+    """The ids of 5s waiting for a screen while the 6+ jobs passed (and not acted on), held or screening cannot
+    fill `n` slots: they may fill in. Reads no picks, so it can be asked without filling the week."""
+    could_fill = sum(1 for r in rows if not _fallback_row(r) and (
+        r["state"] in ("held", "screening") or r["state"] == "passed" and r["job"]["id"] not in decided))
+    return ([r["job"]["id"] for r in rows if _fallback_row(r) and r["state"] == "screening"]
+            if could_fill < n else [])
+
+
 def board(conn: sqlite3.Connection, jobs: list[dict], crit: Criteria, today: str, n: int) -> dict:
     """Everything the Top 5 view shows, from the candidate jobs (getjo's at getjo.READ_FLOOR or more, plus
     invite_jobs): `picks` (the week's open ones, never one acted on, by rank, each with its evaluated `row` and
     `fallback`: a 5 filling a slot), `more` (passed, not picked), `held`, `screening`
-    and `failed` rows (6+ jobs only), `reserve` (the ids of 5s waiting for a screen while the 6+ jobs picked,
-    held or screening cannot fill `n` slots: they may fill in) and `rows` (all of them)."""
+    and `failed` rows (6+ jobs only), `reserve` (reserve_ids) and `rows` (all of them)."""
     rows = evaluate_all(conn, list(jobs) + invite_jobs(conn), crit, today)
     decided = decisions(conn)
     picks = pick_week(conn, rows, decided, today, n)
@@ -331,11 +339,7 @@ def board(conn: sqlite3.Connection, jobs: list[dict], crit: Criteria, today: str
         p["row"] = by_id[p["getjo_job_id"]]
         p["fallback"] = is_fallback(p["getjo_job_id"], p["score"])
     first = [r for r in rows if not _fallback_row(r)]
-    could_fill = (sum(1 for p in picks if not p["fallback"])
-                  + sum(1 for r in first if r["state"] in ("held", "screening") and r["job"]["id"] not in picked))
-    reserve = ([r["job"]["id"] for r in rows if _fallback_row(r) and r["state"] == "screening"]
-               if could_fill < n else [])
-    return {"picks": picks, "rows": rows, "reserve": reserve,
+    return {"picks": picks, "rows": rows, "reserve": reserve_ids(rows, decided, n),
             "more": [r for r in first if r["state"] == "passed" and r["job"]["id"] not in picked],
             **{state: [r for r in first if r["state"] == state] for state in ("held", "screening", "failed")}}
 
