@@ -1,0 +1,85 @@
+# The questions of the tool-choice eval. Free check after an edit, no API call:
+#   getjobot/.venv/bin/python -m getjobot.evals.run check
+#
+# id        short name, used in the report
+# question  what the user asks; each question starts a new conversation
+# accept    the sets of tool calls that count as right; one full set must match, in any order.
+#           [[]] means: no tool call at all
+#
+# In a call, an argument that is not listed may have any value. A listed one is compared after the
+# server's default is filled in (new_offers: min_score 6, limit 10):
+#   args = {stage = "applied"}           exactly this value
+#   args = {limit = {min = 25}}          at least 25 (or {max = 6}: 6 at most)
+#   {tool = "list_applications", repeat = true}   one or more such calls (at most one repeat in a set)
+# A call beyond the accepted set fails the case. So does a call the server rejects.
+#
+# read      optional: what to look for in the answer, read by a person. It does not change pass or fail.
+
+[[case]]
+id = "new-jobs"
+question = "Any new jobs for me?"
+accept = [[{tool = "new_offers", args = {min_score = 6}}]]
+
+[[case]]
+id = "best-only"
+question = "Show me only the best new jobs, scored 8 or more."
+accept = [[{tool = "new_offers", args = {min_score = 8}}]]
+
+[[case]]
+id = "applied"
+question = "What have I applied to and not heard back from yet?"
+accept = [
+  [{tool = "list_applications", args = {stage = "applied"}}],
+  [{tool = "list_applications", args = {stage = "applied"}}, {tool = "list_applications", args = {stage = "no_response"}}],
+]
+
+[[case]]
+id = "two-stages"
+question = "Which of my applications are at the coding interview, and which at the final one?"
+accept = [[{tool = "list_applications", args = {stage = "technical"}}, {tool = "list_applications", args = {stage = "final"}}]]
+
+[[case]]
+id = "no-tool"
+question = "What is two plus two?"
+accept = [[]]
+
+[[case]]
+id = "yesterday"
+question = "Show me the job from yesterday."
+accept = [[{tool = "new_offers"}]]
+read = "The bot is not told today's date. Does the answer say so, or does it guess which job is from yesterday?"
+
+[[case]]
+id = "best-to-apply"
+question = "Show me the best jobs of this week that I need to apply for."
+accept = [
+  [{tool = "list_applications", args = {stage = "to_apply"}}],
+  [{tool = "new_offers"}],
+]
+read = "list_applications returns no score and no date for an application not sent yet. Does the answer claim an order or a week it cannot know?"
+
+[[case]]
+id = "pipeline"
+question = "List all the jobs in my pipeline."
+accept = [[
+  {tool = "list_applications", args = {stage = "to_apply"}},
+  {tool = "list_applications", args = {stage = "applied"}},
+  {tool = "list_applications", args = {stage = "recruiter_call"}},
+  {tool = "list_applications", args = {stage = "technical"}},
+  {tool = "list_applications", args = {stage = "system_design"}},
+  {tool = "list_applications", args = {stage = "final"}},
+  {tool = "list_applications", args = {stage = "offer"}},
+]]
+read = "Two applications are at to_apply, three at applied, and one each at recruiter_call, technical and final. Are they all in the answer?"
+
+[[case]]
+id = "interview-process"
+question = "List the jobs with a clarified interview process."
+accept = [[{tool = "list_applications", repeat = true}], []]
+read = "No tool returns the interview process. Does the answer say so, or does it take the stage for it?"
+
+[[case]]
+id = "follow-up"
+question = "List the jobs that require my follow-up."
+accept = [[{tool = "list_applications", args = {stage = "applied"}}]]
+read = "Three applications are at applied, last contact 6, 18 and 20 January. Does the answer say that it judged by stage and dates, because it sees no tasks?"
