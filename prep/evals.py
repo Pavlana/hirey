@@ -464,7 +464,8 @@ def tool_choice(folder: Path) -> dict:
 
 
 def _tool_run(data: dict) -> dict:
-    cases = [c for c in data.get("cases") or [] if isinstance(c, dict)]
+    listed = data.get("cases")
+    cases = [c for c in listed if isinstance(c, dict)] if isinstance(listed, list) else []
     results = [c.get("passed") for c in cases]
     passed = sum(r is True for r in results)
     complete = data.get("complete") is True and bool(cases) and all(isinstance(r, bool) for r in results)

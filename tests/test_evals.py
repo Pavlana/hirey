@@ -327,7 +327,7 @@ class DashboardTest(EvalsTestCase):
     def test_odd_files_do_not_break_the_page(self) -> None:
         self.edit(self.scoring_file(), confusion={"apply": "x"}, cases=None, agreement=None)
         (self.results() / "runpy-scoring-99999999T999999.json").write_text("{}")
-        (self.tool_runs / "claude-opus-5-5-run1.json").write_text('{"cases": "x", "run": "one"}')
+        (self.tool_runs / "claude-opus-5-5-run1.json").write_text('{"cases": 5, "run": "one"}')
         self.assertEqual(self.get("/evals")[0], 200)
 
     def test_tool_choice_incomplete_run_has_no_rate(self) -> None:
