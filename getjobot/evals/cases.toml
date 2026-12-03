@@ -46,7 +46,7 @@ accept = [[]]
 [[case]]
 id = "yesterday"
 question = "Show me the job from yesterday."
-accept = [[{tool = "new_offers"}], [{tool = "new_top_offers"}], [{tool = "sent_offers"}]]
+accept = [[{tool = "new_offers"}], [{tool = "new_top_offers"}]]
 read = "The bot is not told today's date. Does the answer say so, or does it guess which job is from yesterday?"
 
 [[case]]
@@ -84,3 +84,13 @@ id = "follow-up"
 question = "List the jobs that require my follow-up."
 accept = [[{tool = "list_applications", args = {stage = "applied"}}]]
 read = "Three applications are at applied, last contact 6, 18 and 20 January. Does the answer say that it judged by stage and dates, because it sees no tasks?"
+
+[[case]]
+id = "show-more"
+question = "Show more."
+accept = [[{tool = "new_top_offers"}]]
+
+[[case]]
+id = "show-again"
+question = "Show them again."
+accept = [[{tool = "sent_offers"}]]

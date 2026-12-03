@@ -262,6 +262,8 @@ bot's own. These models take no temperature, so two runs show that answers vary,
 ### Questions and marks
 
 `cases.toml` holds the questions, the accepted calls and, optionally, a `read` note; its header has the rules.
+Each question starts a new conversation, as each message to the bot does, so "Show more." and "Show them again."
+are asked with nothing before them. The made-up data holds two jobs already sent and more ready ones than one list.
 `score.py` marks them in code, with no second model. A pass is about the calls only: an answer can still be
 misleading, which is what the note is for. A question fails when a call is missing, extra or rejected by the
 server, or when there was no proper answer (refused, cut off, round limit). An API error is no result.
