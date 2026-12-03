@@ -124,7 +124,7 @@ read-only MCP server over `prep.db` and getjo's `jobs.db`. Built in steps, the s
 - `telegram.py` and `bot.py`: a Telegram bot for the user's own chat over the agent loop and its two tools, by
   long polling.
 - `prep.cli prepare`: the agent work new offers need is queued without opening the dashboard.
-- `evals/`: a tool-choice eval on made-up data, run by the user on three models to choose the bot's.
+- `evals/`: a tool-choice eval on made-up data, run on three models so that the user can choose the bot's.
 - Later steps: the Top 5 not sent before, research requests with a confirm button.
 
 Acceptance of the server step:
@@ -149,6 +149,12 @@ Acceptance of the prepare step:
 - `prep.cli prepare` queues the same brief requests as a load of New offers and pings the Research worker once.
 - A second run queues nothing and pings nobody; no stage, decision or week's pick changes.
 - A failed ping keeps the work queued; a missing getjo database queues nothing and exits 1.
+
+Acceptance of the tool-choice eval step:
+- `check` and `report` call no paid API; `run` needs a spending limit, which covers all runs together.
+- Every question goes through the real loop and server, on made-up data only; a planted fake pay reaches no result.
+- `report` shows the runs of one set side by side: marks, cost and time; an incomplete run is marked.
+- The user adds questions, decides on the paid runs, reads the failures and chooses the default model.
 
 ## Built outside the phases
 
@@ -193,9 +199,3 @@ Agent-first work added after the first plan, with no acceptance criteria here. T
   `docs/docs-map.json`, unless the PR says `Docs: not needed, <reason>`. Run by `python -m unittest`
   and by GitHub on every pull request; `/docs-sync` is the routine before `dev3 pr create`;
   `scripts/screenshots.py` retakes the page-level screenshots on example data.
-
-Acceptance of the tool-choice eval step:
-- `check` and `report` call no paid API; `run` needs a spending limit, which covers all runs together.
-- Every question goes through the real loop and server, on made-up data only; a planted fake pay reaches no result.
-- `report` shows the runs of one set side by side: marks, cost and time; an incomplete run is marked.
-- The user adds questions, runs it, reads the failures and chooses the default model.
