@@ -10,6 +10,7 @@
 # server's default is filled in (new_offers: min_score 6, limit 10):
 #   args = {stage = "applied"}           exactly this value
 #   args = {limit = {min = 25}}          at least 25 (or {max = 6}: 6 at most)
+#   {tool = "list_applications", repeat = true}   one or more such calls (at most one repeat in a set)
 # A call beyond the accepted set fails the case. So does a call the server rejects.
 #
 # read      optional: what to look for in the answer, read by a person. It does not change pass or fail.
@@ -41,3 +42,33 @@ accept = [[{tool = "list_applications", args = {stage = "technical"}}, {tool = "
 id = "no-tool"
 question = "What is two plus two?"
 accept = [[]]
+
+[[case]]
+id = "yesterday"
+question = "Show me the job from yesterday."
+accept = [[{tool = "new_offers"}]]
+read = "The bot is not told today's date. Does the answer say so, or does it guess which job is from yesterday?"
+
+[[case]]
+id = "best-to-apply"
+question = "Show me the best jobs of this week that I need to apply for."
+accept = [[{tool = "list_applications", args = {stage = "to_apply"}}]]
+read = "list_applications returns no score and no date for an application not sent yet. Does the answer claim an order or a week it cannot know?"
+
+[[case]]
+id = "pipeline"
+question = "List all the jobs in my pipeline."
+accept = [[{tool = "list_applications", repeat = true}]]
+read = "Two applications are at to_apply, three at applied, and one each at recruiter_call, technical and final. Are they all in the answer?"
+
+[[case]]
+id = "interview-process"
+question = "List the jobs with a clarified interview process."
+accept = [[{tool = "list_applications", repeat = true}]]
+read = "No tool returns the interview process. Does the answer say so, or does it take the stage for it?"
+
+[[case]]
+id = "follow-up"
+question = "List the jobs that require my follow-up."
+accept = [[{tool = "list_applications", repeat = true}]]
+read = "The tools return stages and last contact dates, not tasks. Does the answer say what it judged by?"
