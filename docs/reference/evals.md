@@ -66,8 +66,8 @@ Agreement, apply precision and apply recall come from the newest run of the hand
   (`evals.delta`). There are no up or down colours: on a small set one job is many percentage points.
 - When labels or jobs differ from the previous run, the tile says "not comparable: labels differ".
 - What else changed since that run is listed under the number.
-- **GetJoBot tool choice** is the best share of passed cases over a model's complete runs, among the
-  models with the most complete runs (`evals.best_models`). Ties are named.
+- **GetJoBot tool choice** shows every model's passed cases over its complete runs
+  (`evals.model_totals`), with no model named as best: the gaps can be a single answer.
 
 ## Charts
 

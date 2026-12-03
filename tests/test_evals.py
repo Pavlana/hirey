@@ -335,17 +335,25 @@ class DashboardTest(EvalsTestCase):
         rates = {m["model"]: [r["rate"] for r in m["runs"]] for m in tools["models"]}
         self.assertEqual(rates["claude-opus-5-5"], [1.0, None])
         self.assertEqual(rates["claude-sonnet-5-5"], [0.875, 1.0])
-        best = evals.best_models(tools)
-        self.assertEqual((best["models"], best["passed"], best["total"]), (["claude-sonnet-5-5"], 15, 16),
-                         "a model with fewer complete runs is not ranked first")
+        self.assertEqual([(t["model"], t["passed"], t["total"]) for t in evals.model_totals(tools)],
+                         [("claude-haiku-5-5", 11, 16), ("claude-sonnet-5-5", 15, 16), ("claude-opus-5-5", 8, 8)])
+        self.assertIn("Haiku 11 of 16 · Sonnet 15 of 16 · Opus 8 of 8", self.get("/evals")[2].replace("\u00a0", " "))
         self.assertIn("8/8, –", self.get("/evals")[2])
+
+    def test_tool_choice_tile_names_the_shared_total_once(self) -> None:
+        (self.tool_runs / "claude-opus-5-5-run2.json").unlink()
+        (self.tool_runs / "claude-haiku-5-5-run2.json").unlink()
+        (self.tool_runs / "claude-sonnet-5-5-run2.json").unlink()
+        body = self.get("/evals")[2]
+        self.assertIn("Haiku 6 · Sonnet 7 · Opus 8<", body.replace("\u00a0", " "))
+        self.assertIn("of 8 cases, complete runs added up", body)
 
     def test_tool_choice_keeps_only_the_newest_set(self) -> None:
         for path in self.tool_runs.glob("claude-haiku*"):
             self.edit(path, set_hash="older", created_at="2026-01-01T00:00:00Z")
         tools = evals.tool_choice(self.tool_runs)
         self.assertEqual(([m["model"] for m in tools["models"]], tools["left_out"]),
-                         (["claude-opus-5-5", "claude-sonnet-5-5"], 2))
+                         (["claude-sonnet-5-5", "claude-opus-5-5"], 2))
         self.assertIn("2 run(s) on other questions", self.get("/evals")[2])
 
     def test_tool_choice_ignores_other_files_and_links(self) -> None:

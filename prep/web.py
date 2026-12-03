@@ -4450,8 +4450,8 @@ def _run_link(run: dict, text: str) -> str:
 
 
 def _evals_tiles(scoring: list[dict], tools: dict) -> str:
-    """The headline numbers: the newest scoring run's rates with their change in jobs, and the best
-    model of the tool-choice eval."""
+    """The headline numbers: the newest scoring run's rates with their change in jobs, and each
+    model's total in the tool-choice eval."""
     tiles = ""
     last = scoring[-1] if scoring else None
     prev = scoring[-2] if len(scoring) > 1 else None
@@ -4466,14 +4466,23 @@ def _evals_tiles(scoring: list[dict], tools: dict) -> str:
             notes.append("not comparable: labels differ" if change and last["relabelled"] else change)
         since = f"<small>changed: {h(', '.join(last['changes']))}</small>" if last["changes"] else ""
         tiles += _tile(name, _pct(rate["rate"]), f"<small>{h(' · '.join(n for n in notes if n))}</small>{since}")
-    best = evals.best_models(tools)
-    if best is None:
-        return tiles + _tile("GetJoBot tool choice", "–", "<small>no complete run yet</small>")
-    runs = f"{best['runs']} run{'' if best['runs'] == 1 else 's'}"
-    text = (f"{len(best['models'])} models tie: {', '.join(map(_model_name, best['models']))}"
-            if len(best["models"]) > 1 else
-            f"best: {_model_name(best['models'][0])}, {best['passed']} of {best['total']} in {runs}")
-    return tiles + _tile("GetJoBot tool choice", _pct(best["rate"]), f"<small>{h(text)}</small>")
+    return tiles + _tool_choice_tile(evals.model_totals(tools))
+
+
+def _tool_choice_tile(totals: list[dict]) -> str:
+    """Every model's passed cases, side by side: "Haiku 14 · Sonnet 16 · Opus 15", "of 20"."""
+    label = "GetJoBot tool choice"
+    if not totals:
+        return _tile(label, "–", "<small>no complete run yet</small>")
+    families = [_model_name(t["model"]).split("-")[0].capitalize() for t in totals]
+    names = families if len(set(families)) == len(families) else [_model_name(t["model"]) for t in totals]
+    sizes = {t["total"] for t in totals}
+    same = len(sizes) == 1
+    parts = (f"{n} {t['passed']}" + ("" if same else f" of {t['total']}") for n, t in zip(names, totals))
+    text = " · ".join(p.replace(" ", "\u00a0") for p in parts)  # a line breaks between models only
+    note = f"of {sizes.pop()} cases, complete runs added up" if same else "complete runs added up"
+    return (f'<div class="tile"><span class="label">{label}</span><span class="value value-text">{h(text)}</span>'
+            f"<small>{h(note)}</small></div>")
 
 
 def _evals_trend(scoring: list[dict]) -> str:

@@ -379,6 +379,7 @@ LABELS = ("apply", "maybe", "skip")
 MAX_TREND_RUNS = 12
 SETUP_KEYS = (("model", "model"), ("prompt_sha", "prompt"), ("threshold", "threshold"),
               ("skip_max", "skip limit"), ("dealbreakers", "dealbreakers"), ("commit", "commit"))
+MODEL_FAMILIES = ("haiku", "sonnet", "opus")
 TOOL_RUN_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,60}-run\d{1,2}\.json$")
 
 
@@ -459,8 +460,13 @@ def tool_choice(folder: Path) -> dict:
     newest = max(runs, key=lambda r: r["created_at"])["set_hash"]
     current = [r for r in runs if r["set_hash"] == newest]
     models = [{"model": m, "runs": sorted((r for r in current if r["model"] == m), key=lambda r: r["run"])}
-              for m in sorted({r["model"] for r in current})]
+              for m in sorted({r["model"] for r in current}, key=_model_order)]
     return {"models": models, "left_out": len(runs) - len(current)}
+
+
+def _model_order(model: str) -> tuple[int, str]:
+    """Claude's families smallest first, then any other model by name."""
+    return next((i for i, family in enumerate(MODEL_FAMILIES) if family in model), len(MODEL_FAMILIES)), model
 
 
 def _tool_run(data: dict) -> dict:
@@ -474,19 +480,13 @@ def _tool_run(data: dict) -> dict:
             "passed": passed, "total": len(cases), "rate": passed / len(cases) if complete else None}
 
 
-def best_models(tools: dict) -> dict | None:
-    """The model(s) with the highest share of passed questions over their complete runs, among the models
-    with the most complete runs: {"models", "passed", "total", "rate", "runs"}; None without one."""
-    scores: dict[str, tuple[int, int, int]] = {}
+def model_totals(tools: dict) -> list[dict]:
+    """Each model's passed cases over its complete runs: [{"model", "passed", "total"}]; a model without
+    a complete run is left out."""
+    out = []
     for m in tools["models"]:
         done = [r for r in m["runs"] if r["rate"] is not None]
         if done:
-            scores[m["model"]] = (sum(r["passed"] for r in done), sum(r["total"] for r in done), len(done))
-    if not scores:
-        return None
-    most = max(n for _, _, n in scores.values())
-    scores = {m: s for m, s in scores.items() if s[2] == most}
-    top = max(p / t for p, t, _ in scores.values())
-    names = [m for m, (p, t, _) in scores.items() if p / t == top]
-    passed, total, count = scores[names[0]]
-    return {"models": names, "passed": passed, "total": total, "rate": top, "runs": count}
+            out.append({"model": m["model"], "passed": sum(r["passed"] for r in done),
+                        "total": sum(r["total"] for r in done)})
+    return out
