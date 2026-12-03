@@ -95,7 +95,7 @@ flowchart TD
 | CV PDF | tailored CV to PDF (WeasyPrint) | `prep/cvpdf.py`, `prep/cv_template.html` |
 | CV checks | rule check; AI check results | `prep/cvcheck.py`, `prep/cveval.py` |
 | Learn | tracks, chapters, cards; notes files; explainers | `prep/learn.py`, `prep/learnnotes.py`, `prep/explainers.py` |
-| Evals reader | getjo's eval catalogue and results files, read only | `prep/evals.py` |
+| Evals reader | getjo's eval catalogue and results files, GetJoBot's tool-choice runs, read only | `prep/evals.py` |
 | Search gate | criteria file, gate, ranking, Top 5 picks | `prep/criteria.py`, `prep/search.py` |
 | Prepare step | queues the agent work new offers need, from the page or a command | `prep/prepare.py` |
 | GetJoBot | read-only MCP server over prep.db and jobs.db; agent loop; Telegram bot for the user's chat | `getjobot/` |
@@ -317,8 +317,9 @@ Reference: [assistants.md](reference/assistants.md#workers-sidebar-and-run-histo
 
 ```mermaid
 flowchart TD
-    cat[("getjo evals/catalog.json<br/>read only")] -->|"one card per eval"| map["/evals<br/>eval map, grouped by dimension or place"]
+    cat[("getjo evals/catalog.json<br/>read only")] -->|"one card per eval"| map["/evals<br/>numbers, three charts, eval cards"]
     res[("getjo evals/results/<br/>runpy-* and promptfoo-* files")] -->|"matched by the catalogue's file pattern"| map
+    tool[("data/getjobot-evals/<br/>tool-choice runs")] -->|"newest set"| map
     map -->|"Last run"| run["/evals/run?file=NAME<br/>metrics, confusion, sweep, case grid"]
     map -->|"History"| hist["/evals?eval=ID<br/>every run: model, prompt hash, commit"]
     run -->|"Open promptfoo report"| rep["/evals/report/NAME.html<br/>sandboxed"]

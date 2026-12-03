@@ -1,4 +1,5 @@
-"""getjo's evals, read only: the catalogue (evals/catalog.json) and the results files in evals/results/.
+"""getjo's evals, read only: the catalogue (evals/catalog.json) and the results files in evals/results/,
+and GetJoBot's tool-choice runs (data/getjobot-evals/).
 
 Everything is read from `settings.getjo_repo`; nothing there is written, run or imported. Two result
 shapes: evals.run's own (`runpy-<set>-<stamp>.json`, schema in getjo's docs/scoring.md section 11) and
@@ -128,15 +129,17 @@ def safe_path(repo: Path | None, name: str) -> Path | None:
 
 def read_json(repo: Path | None, name: str) -> dict | None:
     path = safe_path(repo, name)
-    if path is None or not name.endswith(".json"):
-        return None
+    return _load(path) if path is not None and name.endswith(".json") else None
+
+
+def _load(path: Path) -> dict | None:
     try:
         if path.stat().st_size > MAX_BYTES:
-            log.warning("eval results file too large, skipped: %s", name)
+            log.warning("eval results file too large, skipped: %s", path.name)
             return None
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        log.warning("eval results file unreadable (%s): %s", e.__class__.__name__, name)
+        log.warning("eval results file unreadable (%s): %s", e.__class__.__name__, path.name)
         return None
     return data if isinstance(data, dict) else None
 
@@ -185,6 +188,8 @@ def runpy_summary(data: dict) -> dict:
         "model": str(data.get("model") or ""),
         "models": [str(data["model"])] if data.get("model") else [],
         "threshold": data.get("threshold"),
+        "dealbreakers": data.get("dealbreakers"),
+        "skip_max": data.get("skip_max"),
         "commit": str(data.get("commit") or ""),
         "prompt_sha": str(data.get("prompt_sha") or ""),
         "metrics": metrics,
@@ -365,3 +370,122 @@ def evals_for_file(catalog: dict, name: str) -> list[dict]:
         if pattern and pattern.match(name):
             out.append(e)
     return out
+
+
+# --- the dashboard at the top of the page ----------------------------------------------------
+
+SCORING_SET = "scoring"  # the hand-labelled set: evals/results/runpy-scoring-<stamp>.json
+LABELS = ("apply", "maybe", "skip")
+MAX_TREND_RUNS = 12
+SETUP_KEYS = (("model", "model"), ("prompt_sha", "prompt"), ("threshold", "threshold"),
+              ("skip_max", "skip limit"), ("dealbreakers", "dealbreakers"), ("commit", "commit"))
+TOOL_RUN_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,60}-run\d{1,2}\.json$")
+
+
+def scoring_runs(repo: Path | None) -> list[dict]:
+    """The newest runs of the hand-labelled scoring eval, oldest first: the file, its summary and
+    `changes`, what differs from the run before it (empty for the first run shown), and `relabelled`,
+    whether the labels or jobs differ, so the two runs' rates cannot be compared."""
+    files = [f for f in list_results(repo) if f["runner"] == "runpy" and f["set"] == SCORING_SET]
+    rows: list[dict] = []
+    for f in files[-MAX_TREND_RUNS:]:
+        data = read_json(repo, f["name"])
+        if data is None:
+            continue
+        s = runpy_summary(data)
+        before = rows[-1]["summary"] if rows else None
+        rows.append({**f, "summary": s, "changes": changes(before, s) if before else [],
+                     "relabelled": before is not None and _labels(before) != _labels(s)})
+    return rows
+
+
+def changes(before: dict, after: dict) -> list[str]:
+    """What differs between two runs' labels and setup, in words: "3 labels changed", "dealbreakers 5 → 6"."""
+    old, new = _labels(before), _labels(after)
+    relabelled = sum(old[j] != new[j] for j in old.keys() & new.keys())
+    swapped = len(old.keys() ^ new.keys())
+    out = []
+    if relabelled:
+        out.append(f"{relabelled} label{'s' if relabelled > 1 else ''} changed")
+    if swapped:
+        out.append(f"{swapped} job{'s' if swapped > 1 else ''} added or removed")
+    for key, name in SETUP_KEYS:
+        a, b = before[key], after[key]
+        if a != b and a not in (None, "") and b not in (None, ""):
+            out.append(f"{name} {_short(key, a)} → {_short(key, b)}")
+    return out
+
+
+def _short(key: str, value: object) -> str:
+    return str(value)[:7] if key in ("prompt_sha", "commit") else str(value)
+
+
+def _labels(s: dict) -> dict[str, str]:
+    return {str(c.get("job_id")): str(c.get("expected")) for c in s["cases"]}
+
+
+def delta(before: dict, after: dict) -> str:
+    """A rate's change in jobs: "+1 job" for the same number of jobs, else "was 5 of 9"."""
+    if before["rate"] is None or after["rate"] is None:
+        return ""
+    if before["total"] != after["total"]:
+        return f"was {before['hits']} of {before['total']}"
+    n = after["hits"] - before["hits"]
+    return f"{n:+d} job{'' if abs(n) == 1 else 's'}" if n else "no change"
+
+
+def promptfoo_latest(repo: Path | None) -> dict | None:
+    """The newest readable promptfoo file with its summary, or None."""
+    for f in reversed([f for f in list_results(repo) if f["runner"] == "promptfoo"]):
+        data = read_json(repo, f["name"])
+        if data is not None:
+            return {**f, "summary": promptfoo_summary(data)}
+    return None
+
+
+def tool_choice(folder: Path) -> dict:
+    """GetJoBot's tool-choice runs of the newest set (same questions, data, tools and prompt):
+    {"models": [{"model", "runs": [run]}], "left_out": runs of another set}. A run is {"run",
+    "passed", "total", "rate", ...}; rate is None for an incomplete run, as a case without a
+    result is not a failure."""
+    runs = []
+    for path in sorted(folder.iterdir()) if folder.is_dir() else []:
+        if TOOL_RUN_RE.match(path.name) and path.is_file() and not path.is_symlink():
+            data = _load(path)
+            if data is not None:
+                runs.append(_tool_run(data))
+    if not runs:
+        return {"models": [], "left_out": 0}
+    newest = max(runs, key=lambda r: r["created_at"])["set_hash"]
+    current = [r for r in runs if r["set_hash"] == newest]
+    models = [{"model": m, "runs": sorted((r for r in current if r["model"] == m), key=lambda r: r["run"])}
+              for m in sorted({r["model"] for r in current})]
+    return {"models": models, "left_out": len(runs) - len(current)}
+
+
+def _tool_run(data: dict) -> dict:
+    cases = [c for c in data.get("cases") or [] if isinstance(c, dict)]
+    results = [c.get("passed") for c in cases]
+    passed = sum(r is True for r in results)
+    complete = data.get("complete") is True and bool(cases) and all(isinstance(r, bool) for r in results)
+    return {"model": str(data.get("model") or "unknown"), "run": int(_num(data.get("run")) or 0),
+            "created_at": str(data.get("created_at") or ""), "set_hash": str(data.get("set_hash") or ""),
+            "passed": passed, "total": len(cases), "rate": passed / len(cases) if complete else None}
+
+
+def best_models(tools: dict) -> dict | None:
+    """The model(s) with the highest share of passed questions over their complete runs, among the models
+    with the most complete runs: {"models", "passed", "total", "rate", "runs"}; None without one."""
+    scores: dict[str, tuple[int, int, int]] = {}
+    for m in tools["models"]:
+        done = [r for r in m["runs"] if r["rate"] is not None]
+        if done:
+            scores[m["model"]] = (sum(r["passed"] for r in done), sum(r["total"] for r in done), len(done))
+    if not scores:
+        return None
+    most = max(n for _, _, n in scores.values())
+    scores = {m: s for m, s in scores.items() if s[2] == most}
+    top = max(p / t for p, t, _ in scores.values())
+    names = [m for m, (p, t, _) in scores.items() if p / t == top]
+    passed, total, count = scores[names[0]]
+    return {"models": names, "passed": passed, "total": total, "rate": top, "runs": count}

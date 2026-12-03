@@ -47,6 +47,7 @@ it without a shell environment. The committed template is `config/settings.examp
 | `criteria_file` | the job criteria: gates and ranking for Top 5 ([search.md](search.md#the-criteria-file)) | `private_dir/notes/criteria.md` |
 | `top_per_week` | jobs in the week's Top 5, 1-20 | 5 |
 | `getjo_repo` | getjo's git checkout, read only: the Learn explainers' check and the Evals page | getjo_db's grandparent when it holds `.git` |
+| `getjobot_evals` | the folder with GetJoBot's tool-choice results, read only ([evals.md](evals.md#sources)) | `data/getjobot-evals` in the running checkout |
 | `[workers]` | routes queued work to worker tasks | unset: everything to `assistant_task` |
 
 ## Workers table
@@ -68,7 +69,7 @@ comms = 75
 
 | Env var | Key |
 | --- | --- |
-| `PREP_GETJO_DB`, `PREP_GETJO_REPO`, `PREP_DB`, `PREP_PRIVATE_DIR` | paths |
+| `PREP_GETJO_DB`, `PREP_GETJO_REPO`, `PREP_GETJOBOT_EVALS`, `PREP_DB`, `PREP_PRIVATE_DIR` | paths |
 | `PREP_DASHBOARD_PORT`, `PREP_WEEKLY_TARGET`, `PREP_NO_RESPONSE_DAYS` | numbers |
 | `PREP_RESEARCH_MAX_AGE_DAYS`, `PREP_STALE_DAYS`, `PREP_BRIEF_AUTO_MIN_SCORE` | numbers |
 | `PREP_ASSISTANT_TASK`, `PREP_PREP_ASSISTANT_TASK`, `PREP_ASSISTANT_PROJECT`, `PREP_DEV3_BIN` | assistants |

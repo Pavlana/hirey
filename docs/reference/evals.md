@@ -2,14 +2,17 @@
 
 [Overview](../how-it-works.md) · [Reference index](README.md)
 
-The Evals page (`/evals`) shows every evaluation of getjo's job scoring in one place: what each one
-asks, where and when it runs, its latest result and trend, how to check it and what to change when it
-fails. It reads getjo's eval catalogue and results files read only (`prep/evals.py`).
+The Evals page (`/evals`) opens with the numbers that matter: how well getjo's scoring matches the
+hand labels, and how the models compare, including GetJoBot's tool choice. Below them is every
+evaluation: what it asks, when it runs, its latest result and what to change when it fails. It reads
+getjo's and GetJoBot's results read only (`prep/evals.py`).
 
 ## Contents
 
 - [Sources](#sources)
 - [The Evals page](#the-evals-page)
+- [Headline numbers](#headline-numbers)
+- [Charts](#charts)
 - [Eval cards](#eval-cards)
 - [Matching runs to evals](#matching-runs-to-evals)
 - [Run details](#run-details)
@@ -21,8 +24,9 @@ fails. It reads getjo's eval catalogue and results files read only (`prep/evals.
 
 ## Sources
 
-Everything comes from getjo's checkout, the `getjo_repo` setting
-([configuration.md](configuration.md)). Nothing there is written, run or imported.
+getjo's files come from its checkout, the `getjo_repo` setting, and GetJoBot's tool-choice runs from
+the `getjobot_evals` folder ([configuration.md](configuration.md)). Nothing there is written, run or
+imported.
 
 | File | What it holds |
 | --- | --- |
@@ -30,6 +34,7 @@ Everything comes from getjo's checkout, the `getjo_repo` setting
 | `evals/results/runpy-<set>-<YYYYMMDDTHHMMSS>.json` | One `python -m evals.run` run, schema 1 (getjo's `docs/scoring.md`, "Results files") |
 | `evals/results/promptfoo-<set>-<YYYYMMDDTHHMMSS>.json` | One promptfoo run in promptfoo's own format |
 | `evals/results/promptfoo-<set>-<YYYYMMDDTHHMMSS>.html` | promptfoo's HTML report for the same run |
+| `<model>-run<N>.json` in `getjobot_evals` | One tool-choice run of one model (`evals.tool_choice`) |
 
 - `evals.load_catalog` returns a state: `ok`, `no_repo`, `missing` or `invalid`. A status other than
   `built`, `partial` or `gap` is read as `gap`.
@@ -41,15 +46,57 @@ Everything comes from getjo's checkout, the `getjo_repo` setting
 
 `web.evals_page`, top to bottom:
 
-1. **How evals fit together**: question → cases → grader → metric → decision, and where evals run:
-   offline (`evals.run`, promptfoo, by hand), the CI gate (the fictional set on push to main), and
-   production (gaps).
-2. **Tiles**: evals by status, results files saved, the last run.
-3. **Group switch**: `?group=dimension` (default) or `?group=where`. Each eval appears once, under its
-   first-listed dimension or place; the rest show as tags. Gaps come last in a group.
-4. **Eval cards** per group.
+1. **[Headline numbers](#headline-numbers)**: four tiles.
+2. **[Charts](#charts)**: scoring over time, the latest run, models.
+3. **Counts and group switch**: evals by status, results files, the last run; `?group=dimension`
+   (default) or `?group=where`. Each eval appears once, under its first-listed dimension or place; the
+   rest show as tags. Gaps come last in a group.
+4. **[Eval cards](#eval-cards)** per group.
+5. **How evals fit together**, collapsed: question → cases → grader → metric → decision, and where
+   evals run: offline (by hand), the CI gate (the fictional set on push to main), production (gaps).
 
 The page has its own nav item between Learn and Pipeline stats and the eucalyptus theme.
+
+## Headline numbers
+
+Agreement, apply precision and apply recall come from the newest run of the hand-labelled scoring set
+(`runpy-scoring-*`, `evals.scoring_runs`). The CI set is fictional and stays on its card.
+
+- A change is given in jobs ("+1 job"), or as "was 5 of 9" when the number of jobs differs
+  (`evals.delta`). There are no up or down colours: on a small set one job is many percentage points.
+- When labels or jobs differ from the previous run, the tile says "not comparable: labels differ".
+- What else changed since that run is listed under the number.
+- **GetJoBot tool choice** is the best share of passed cases over a model's complete runs, among the
+  models with the most complete runs (`evals.best_models`). Ties are named.
+
+## Charts
+
+All are server-rendered SVG (`prep/charts.py`), in the dark theme; every value has a tooltip.
+
+### Scoring over time
+
+`charts.rates`: the three rates over the last 12 runs of the scoring set, each with its own colour and
+point shape, named at the end of its line. A numbered dashed line marks a change between two runs, and
+a list under the chart says what changed (`evals.changes`): labels (compared job by job), jobs added
+or removed, model, prompt hash, threshold, skip limit, dealbreaker count, commit. The prompt hash
+covers the prompt template only, so a rate can also move with no mark.
+
+### Latest run
+
+`charts.heatmap`: labels against verdicts of the newest scoring run, with the count in every cell and
+the shade by share of the row. Cells that agree are outlined. An unscored column appears only when it
+is not empty.
+
+### Models
+
+`charts.model_dots`: pass rate per model on one 0–100% scale, in two panels because the questions differ.
+
+- **GetJoBot tool choice**: one dot per run, joined, so the difference between two runs of a model
+  shows. Only the newest `set_hash` is charted (same questions, data, tools and prompt); other runs
+  are counted as left out. An incomplete run has no rate, as a case without a result is not a failure.
+  `passed` is what the last `getjobot.evals.run report` marked, so it is stale after an edit of
+  `cases.toml` until the next report.
+- **promptfoo**: the newest promptfoo file, one dot per model.
 
 ## Eval cards
 
@@ -136,7 +183,8 @@ scripts only, no network (`connect-src 'none'`), no fonts, `data:` images only, 
 - the resolved path must sit directly in `evals/results`, so a symlink out of it is refused;
 - only promptfoo `.html` files are served as reports; files over 20 MB are skipped.
 
-Anything else is a plain 404.
+Anything else is a plain 404. Tool-choice files must match `<model>-run<N>.json` and be regular files,
+not symlinks, of at most 20 MB; they are never served.
 
 ## Empty states
 
@@ -145,12 +193,16 @@ Anything else is a plain 404.
 | `getjo_repo` not set | "getjo's checkout is not set" and the setting to add |
 | no `evals/catalog.json` | the path expected and a hint to pull getjo's main branch |
 | catalogue not valid JSON | the path to check |
+| no scoring or promptfoo runs | a line and the command to run, in place of the numbers and charts |
+| no tool-choice runs | "No tool-choice runs yet" and the folder setting; shown without `getjo_repo` too |
 | no results files | each card's "No runs yet" with its command |
 
-The header is shown in every case.
+Headline numbers, charts and "How evals fit together" are shown in every case.
 
 ## Example data
 
 `python -m prep.seed_example` copies the made-up catalogue and runs in `tests/fixtures/evals/` to
-`data/example-getjo-repo/evals/`. Start the dashboard with
-`PREP_GETJO_REPO=$PWD/data/example-getjo-repo` to see them ([usage.md](../usage.md#try-it-with-example-data)).
+`data/example-getjo-repo/evals/`, and `tests/fixtures/getjobot-evals/` to
+`data/example-getjobot-evals/`. Start the dashboard with
+`PREP_GETJO_REPO=$PWD/data/example-getjo-repo` and
+`PREP_GETJOBOT_EVALS=$PWD/data/example-getjobot-evals` to see them ([usage.md](../usage.md#try-it-with-example-data)).

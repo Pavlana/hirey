@@ -19,6 +19,10 @@ getjo_db = "/absolute/path/to/getjo/data/jobs.db"
 # they quote with what is there now. Default: two folders above getjo_db, when that is a git checkout.
 # getjo_repo = "/absolute/path/to/getjo"
 
+# Optional. The folder with GetJoBot's tool-choice eval results, for the Evals page (read only). Default:
+# data/getjobot-evals in the checkout the dashboard runs from; runs made in a worktree stay in its own data/.
+# getjobot_evals = "/absolute/path/to/inter_prep/data/getjobot-evals"
+
 # This project's database. Use an absolute path outside any worktree, e.g. the main
 # checkout's data/ folder (gitignored). A relative path resolves against the repo root of
 # the running checkout, and a worktree's data/ folder is deleted with the worktree.

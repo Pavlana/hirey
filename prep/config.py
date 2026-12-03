@@ -56,6 +56,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_PATH = REPO_ROOT / "config" / "settings.toml"
 USER_SETTINGS_PATH = Path.home() / ".config" / "inter_prep" / "settings.toml"
 DEFAULT_PREP_DB = "data/prep.db"
+DEFAULT_GETJOBOT_EVALS = REPO_ROOT / "data" / "getjobot-evals"
 DEFAULT_DASHBOARD_PORT = 8765
 DEFAULT_WEEKLY_TARGET = 10
 DEFAULT_NO_RESPONSE_DAYS = 14
@@ -69,6 +70,7 @@ ENV_SETTINGS = "INTERPREP_SETTINGS"
 ENV_KEYS = {
     "getjo_db": "PREP_GETJO_DB",
     "getjo_repo": "PREP_GETJO_REPO",
+    "getjobot_evals": "PREP_GETJOBOT_EVALS",
     "prep_db": "PREP_DB",
     "private_dir": "PREP_PRIVATE_DIR",
     "dashboard_port": "PREP_DASHBOARD_PORT",
@@ -117,6 +119,7 @@ class Settings:
     pdf_python: Path | None = None
     facts_file: Path | None = None
     getjo_repo: Path | None = None
+    getjobot_evals: Path = DEFAULT_GETJOBOT_EVALS
     criteria_file: Path | None = None
     top_per_week: int = DEFAULT_TOP_PER_WEEK
     workers: tuple[tuple[str, int], ...] = ()  # (route, dev3 task seq) from [workers], one pair per seq
@@ -181,7 +184,8 @@ def load_settings(path: Path | None = None) -> Settings:
         if os.environ.get(env) or (key in CLEARABLE and env in os.environ):
             data[key] = os.environ[env]
 
-    for key in ("getjo_db", "getjo_repo", "private_dir", "dev3_bin", "pdf_python", "facts_file", "criteria_file"):
+    for key in ("getjo_db", "getjo_repo", "private_dir", "dev3_bin", "pdf_python", "facts_file", "criteria_file",
+                "getjobot_evals"):
         value = data.get(key)
         if value and not Path(value).expanduser().is_absolute():
             raise ConfigError(f"{key} must be an absolute path, got {value!r}")
@@ -204,6 +208,8 @@ def load_settings(path: Path | None = None) -> Settings:
         pdf_python=Path(data["pdf_python"]).expanduser() if data.get("pdf_python") else None,
         facts_file=Path(data["facts_file"]).expanduser() if data.get("facts_file") else None,
         getjo_repo=_getjo_repo(data),
+        getjobot_evals=(Path(data["getjobot_evals"]).expanduser() if data.get("getjobot_evals")
+                        else DEFAULT_GETJOBOT_EVALS),
         criteria_file=Path(data["criteria_file"]).expanduser() if data.get("criteria_file") else None,
         top_per_week=_int(data, "top_per_week", DEFAULT_TOP_PER_WEEK, 1, 20),
         workers=_workers(data.get("workers")),

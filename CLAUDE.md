@@ -180,6 +180,6 @@ Each skill's `SKILL.md` lists the commands it uses. For building and checking:
 - Privacy check: `python -m prep.privacy` (tracked files) or `--staged`
 - Example data: `python -m prep.seed_example`, then
   `PREP_ASSISTANT_TASK= PREP_PREP_ASSISTANT_TASK= PREP_WORKER_RESEARCH= PREP_WORKER_COMMS= PREP_DB=data/example.db PREP_GETJO_DB=$PWD/data/example-getjo.db python -m prep.web --port 8766`
-  (or `python -m prep.cli today` in place of `prep.web`); Evals: add `PREP_GETJO_REPO=$PWD/data/example-getjo-repo`;
+  (or `python -m prep.cli today` in place of `prep.web`); Evals: add `PREP_GETJO_REPO=$PWD/data/example-getjo-repo PREP_GETJOBOT_EVALS=$PWD/data/example-getjobot-evals`;
   criteria: add `PREP_CRITERIA_FILE=$PWD/criteria.example.md`
 - CV PDF of any Markdown: `.venv/bin/python -m prep.cvpdf cv.example.md data/example-cv.pdf` (`--html` prints the HTML)

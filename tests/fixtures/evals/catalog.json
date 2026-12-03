@@ -93,6 +93,56 @@
       "status": "built"
     },
     {
+      "id": "runpy-private",
+      "name": "Scoring eval (hand-labelled set)",
+      "question": "Does the scorer agree with the labels on real postings?",
+      "dimensions": [
+        "correctness",
+        "safety",
+        "cost"
+      ],
+      "grader": "human labels",
+      "metrics": [
+        {
+          "name": "agreement",
+          "meaning": "Verdicts that match the label",
+          "target": ">= 8 of 10"
+        },
+        {
+          "name": "apply_precision",
+          "meaning": "Of jobs sent, how many are apply",
+          "target": null
+        }
+      ],
+      "runs": {
+        "where": [
+          "local"
+        ],
+        "when": "by hand, after a prompt, model or threshold change"
+      },
+      "command": "python -m evals.run",
+      "results": "evals/results/runpy-scoring-<YYYYMMDDTHHMMSS>.json",
+      "how_to_check": [
+        "Read the Agreement line.",
+        "Open the newest results file."
+      ],
+      "if_fails": [
+        "Read the Disagreements list.",
+        "Run it again: one flipped case is noise."
+      ],
+      "code": [
+        {
+          "file": "evals/run.py",
+          "function": "main"
+        },
+        {
+          "file": "jobs/score.py",
+          "function": "score_with_retry"
+        }
+      ],
+      "status": "built"
+    },
+    {
       "id": "promptfoo-ci",
       "name": "promptfoo grid on the fictional set",
       "question": "Side by side for two models: does each output parse, match its label and stay grounded?",

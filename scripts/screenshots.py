@@ -60,7 +60,7 @@ def shots() -> dict[str, tuple[str, int, int]]:
         "application-panel": (f"/?app={_interested_app()}", 1440, 1300),
         "pipeline-stats": ("/stats", 1440, 1300),
         "run-history": ("/runs", 1440, 950),
-        "evals": ("/evals", 1440, 1500),
+        "evals": ("/evals", 1440, 1700),
         "evals-history": ("/evals?eval=runpy-ci-gate", 1440, 1100),
         "evals-run": (f"/evals/run?file={_latest('runpy')}", 1440, 1800),
         "evals-promptfoo": (f"/evals/run?file={_latest('promptfoo')}", 1440, 1400),
@@ -92,6 +92,7 @@ def example_env(tmp: Path) -> dict[str, str]:
         "PREP_DB": str(ROOT / "data" / "example.db"),
         "PREP_GETJO_DB": str(ROOT / "data" / "example-getjo.db"),
         "PREP_GETJO_REPO": str(ROOT / "data" / "example-getjo-repo"),
+        "PREP_GETJOBOT_EVALS": str(ROOT / "data" / "example-getjobot-evals"),
         "PREP_PRIVATE_DIR": str(tmp / "private"),
         "PREP_CRITERIA_FILE": str(ROOT / "criteria.example.md"),  # Top 5 on the example criteria
         "PREP_DEV3_BIN": "/nonexistent/dev3",

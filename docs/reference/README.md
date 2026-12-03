@@ -19,7 +19,7 @@ commands, endpoints and edge cases. Start from the overview's diagrams, then com
 | [dashboard.md](dashboard.md) | server, look, hardening, what `app.js` adds, polling, each page and panel |
 | [routes.md](routes.md) | every endpoint, one line each, and old URL redirects |
 | [database.md](database.md) | every table, allowed values, migrations and backfills |
-| [evals.md](evals.md) | the Evals page: getjo's eval catalogue, run details, history, the promptfoo report, file safety |
+| [evals.md](evals.md) | the Evals page: headline numbers, charts, getjo's eval catalogue, run details, history, the promptfoo report, file safety |
 | [metrics.md](metrics.md) | Pipeline stats: the page and the definitions behind its numbers |
 | [getjobot.md](getjobot.md) | the Hirey MCP server, the agent loop and the Telegram bot: tools, what is never returned, read-only access, install |
 | [configuration.md](configuration.md) | settings file lookup, every key and env var, launchd |
