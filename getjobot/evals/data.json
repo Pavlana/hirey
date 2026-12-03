@@ -61,5 +61,59 @@
     {"job": "example:orchardby:s3", "decision": "skipped", "reason": "other"},
     {"job": "example:pinewick:s4", "decision": "skipped", "reason": "other"},
     {"job": "example:rushmere:s5", "decision": "skipped", "reason": "other"}
-  ]
+  ],
+ "company_checks": [
+  {"company": "Brackwell Example", "verdict": "possible", "sector_ok": "yes", "interviews": "yes", "kind": "product"},
+  {"company": "Dunmere Example", "verdict": "possible", "sector_ok": "yes", "interviews": "yes", "kind": "product"},
+  {"company": "Kestrelby Example", "verdict": "possible", "sector_ok": "yes", "interviews": "yes", "kind": "product"},
+  {"company": "Millbeck Example", "verdict": "possible", "sector_ok": "yes", "interviews": "yes", "kind": "product"},
+  {"company": "Nettlefold Example", "verdict": "possible", "sector_ok": "yes", "interviews": "yes", "kind": "product"},
+  {"company": "Saltmarsh Example", "verdict": "possible", "sector_ok": "yes", "interviews": "yes", "kind": "product"},
+  {"company": "Thistledown Example", "verdict": "possible", "sector_ok": "yes", "interviews": "yes", "kind": "product"},
+  {"company": "Wrenfield Example", "verdict": "possible", "sector_ok": "yes", "interviews": "yes", "kind": "product"}
+ ],
+ "screens": [
+  {"job": "example:brackwell:3", "role_family": "yes", "level": "yes", "location": "yes", "pay": "unknown", "builds_agents": "yes", "evals": "unknown", "contract": "permanent"},
+  {"job": "example:dunmere:5", "role_family": "yes", "level": "yes", "location": "yes", "pay": "unknown", "builds_agents": "yes", "evals": "unknown", "contract": "permanent"},
+  {"job": "example:kestrelby:12", "role_family": "yes", "level": "yes", "location": "yes", "pay": "unknown", "builds_agents": "yes", "evals": "unknown", "contract": "permanent"},
+  {"job": "example:millbeck:14", "role_family": "yes", "level": "yes", "location": "yes", "pay": "unknown", "builds_agents": "yes", "evals": "unknown", "contract": "permanent"},
+  {"job": "example:nettlefold:15", "role_family": "yes", "level": "yes", "location": "yes", "pay": "unknown", "builds_agents": "yes", "evals": "unknown", "contract": "permanent"},
+  {"job": "example:saltmarsh:20", "role_family": "yes", "level": "yes", "location": "yes", "pay": "unknown", "builds_agents": "yes", "evals": "unknown", "contract": "permanent"},
+  {"job": "example:thistledown:21", "role_family": "yes", "level": "yes", "location": "yes", "pay": "unknown", "builds_agents": "yes", "evals": "unknown", "contract": "permanent"},
+  {"job": "example:wrenfield:24", "role_family": "yes", "level": "yes", "location": "yes", "pay": "unknown", "builds_agents": "yes", "evals": "unknown", "contract": "permanent"}
+ ],
+ "briefs": [
+  {"job": "example:brackwell:3", "brief": "hybrid · Python\n## Summary\nA made-up team."},
+  {"job": "example:dunmere:5", "brief": "hybrid · Python\n## Summary\nA made-up team."},
+  {"job": "example:kestrelby:12", "brief": "hybrid · Python\n## Summary\nA made-up team."},
+  {"job": "example:millbeck:14", "brief": "hybrid · Python\n## Summary\nA made-up team."},
+  {"job": "example:nettlefold:15", "brief": "hybrid · Python\n## Summary\nA made-up team."},
+  {"job": "example:saltmarsh:20", "brief": "hybrid · Python\n## Summary\nA made-up team."},
+  {"job": "example:thistledown:21", "brief": "hybrid · Python\n## Summary\nA made-up team."},
+  {"job": "example:wrenfield:24", "brief": "hybrid · Python\n## Summary\nA made-up team."}
+ ],
+ "profiles": [
+  {"company": "Brackwell Example", "file_path": "companies/example.md", "what_it_does": "Makes made-up tools.", "researched_at": "2026-01-20"},
+  {"company": "Dunmere Example", "file_path": "companies/example.md", "what_it_does": "Makes made-up tools.", "researched_at": "2026-01-20"},
+  {"company": "Kestrelby Example", "file_path": "companies/example.md", "what_it_does": "Makes made-up tools.", "researched_at": "2026-01-20"},
+  {"company": "Millbeck Example", "file_path": "companies/example.md", "what_it_does": "Makes made-up tools.", "researched_at": "2026-01-20"},
+  {"company": "Nettlefold Example", "file_path": "companies/example.md", "what_it_does": "Makes made-up tools.", "researched_at": "2026-01-20"},
+  {"company": "Saltmarsh Example", "file_path": "companies/example.md", "what_it_does": "Makes made-up tools.", "researched_at": "2026-01-20"},
+  {"company": "Thistledown Example", "file_path": "companies/example.md", "what_it_does": "Makes made-up tools.", "researched_at": "2026-01-20"},
+  {"company": "Wrenfield Example", "file_path": "companies/example.md", "what_it_does": "Makes made-up tools.", "researched_at": "2026-01-20"}
+ ],
+ "job_fits": [
+  {"job": "example:brackwell:3", "score": 4, "gaps": [], "recommendation": null},
+  {"job": "example:dunmere:5", "score": 4, "gaps": [], "recommendation": null},
+  {"job": "example:kestrelby:12", "score": 4, "gaps": [], "recommendation": null},
+  {"job": "example:millbeck:14", "score": 4, "gaps": [], "recommendation": null},
+  {"job": "example:nettlefold:15", "score": 4, "gaps": [], "recommendation": null},
+  {"job": "example:saltmarsh:20", "score": 4, "gaps": [], "recommendation": null},
+  {"job": "example:thistledown:21", "score": 4, "gaps": [], "recommendation": null},
+  {"job": "example:wrenfield:24", "score": 4, "gaps": [], "recommendation": null}
+ ],
+ "sent": [
+  "example:thistledown:21",
+  "example:wrenfield:24"
+ ]
 }

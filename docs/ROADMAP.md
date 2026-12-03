@@ -125,7 +125,8 @@ read-only MCP server over `prep.db` and getjo's `jobs.db`. Built in steps, the s
   long polling.
 - `prep.cli prepare`: the agent work new offers need is queued without opening the dashboard.
 - `evals/`: a tool-choice eval on made-up data, run on three models so that the user can choose the bot's.
-- Later steps: the Top 5 not sent before, research requests with a confirm button.
+- `new_top_offers` and `sent_offers`: ready offers not sent before, Top 5 first, recorded by the bot once Telegram accepts.
+- Later steps: research requests with a confirm button.
 
 Acceptance of the server step:
 - An MCP client lists the tools and calls each one, with no AI involved, on example data.

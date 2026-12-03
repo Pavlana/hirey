@@ -18,7 +18,7 @@
 [[case]]
 id = "new-jobs"
 question = "Any new jobs for me?"
-accept = [[{tool = "new_offers", args = {min_score = 6}}]]
+accept = [[{tool = "new_top_offers"}]]
 
 [[case]]
 id = "best-only"
@@ -46,7 +46,7 @@ accept = [[]]
 [[case]]
 id = "yesterday"
 question = "Show me the job from yesterday."
-accept = [[{tool = "new_offers"}]]
+accept = [[{tool = "new_offers"}], [{tool = "new_top_offers"}]]
 read = "The bot is not told today's date. Does the answer say so, or does it guess which job is from yesterday?"
 
 [[case]]
@@ -55,6 +55,7 @@ question = "Show me the best jobs of this week that I need to apply for."
 accept = [
   [{tool = "list_applications", args = {stage = "to_apply"}}],
   [{tool = "new_offers"}],
+  [{tool = "new_top_offers"}],
 ]
 read = "list_applications returns no score and no date for an application not sent yet. Does the answer claim an order or a week it cannot know?"
 
@@ -83,3 +84,13 @@ id = "follow-up"
 question = "List the jobs that require my follow-up."
 accept = [[{tool = "list_applications", args = {stage = "applied"}}]]
 read = "Three applications are at applied, last contact 6, 18 and 20 January. Does the answer say that it judged by stage and dates, because it sees no tasks?"
+
+[[case]]
+id = "show-more"
+question = "Show more."
+accept = [[{tool = "new_top_offers"}]]
+
+[[case]]
+id = "show-again"
+question = "Show them again."
+accept = [[{tool = "sent_offers"}]]

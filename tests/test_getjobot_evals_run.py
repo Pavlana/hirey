@@ -16,7 +16,7 @@ HAVE_SDKS = all(importlib.util.find_spec(name) for name in ("anthropic", "mcp"))
 if HAVE_SDKS:
     from mcp import Client
 
-    from getjobot import agent
+    from getjobot import agent, queries
     from getjobot.evals import run, score
     from getjobot.server import server
     from tests.test_getjobot_agent import FakeClaude, reply, text, use
@@ -58,6 +58,11 @@ class RunTest(IsolatedTestCase):
 
     def good(self) -> list:
         return [reply(use("new_offers", {}), stop="tool_use"), reply(text("Thirty.")), reply(text("Four."))]
+
+    def test_the_data_holds_a_sent_list_and_more_offers_than_one_list(self) -> None:
+        fresh, sent = queries.new_top_offers(self.settings), queries.sent_offers(self.settings)
+        self.assertTrue(fresh["offers"] and fresh["more_left"] and sent["offers"])
+        self.assertFalse({o["id"] for o in fresh["offers"]} & {o["id"] for o in sent["offers"]})
 
     def test_a_complete_run(self) -> None:
         data = self.ask(*self.good())

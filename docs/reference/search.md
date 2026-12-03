@@ -143,7 +143,7 @@ offers lists every match.
 `top_picks` keeps the jobs shown in a week's Top 5 (`week` is its Monday, `search.week_start`).
 
 - Each view fills the week up to `top_per_week` (default 5) from the ranked passed jobs scored 6 or
-  more (`getjo.LIST_MIN`; `search.pick_week`; [score cut-offs](applications.md#score-cut-offs)).
+  more (`getjo.LIST_MIN`; `search.plan_week` decides, `search.pick_week` writes; [score cut-offs](applications.md#score-cut-offs)).
 - Only when fewer than `top_per_week` of those pass do passed jobs scored 5 (`getjo.READ_FLOOR`) fill
   the empty slots, ranked the same way, after every 6+ job (`search.is_fallback`). Such a pick shows "filled
   in" under its score (`prep.cli top`: "[5 · filled in]"). When 6+ jobs fill every slot, no 5 shows.
@@ -156,6 +156,7 @@ offers lists every match.
   takes its slot. Its `top_picks` row stays, so [the result metric](#the-result-metric) still counts it.
 - A pick not acted on that stops passing or closes is dropped and the next job takes its place.
 - Anything not acted on is a candidate again next week and is ranked afresh.
+- GetJoBot reads the same Top 5 without writing it (`search.top_ids`; [getjobot.md](getjobot.md#new-offers)).
 - Company, title, score and the why line are copied, so the metric survives getjo dropping the job.
 
 ## Agent work

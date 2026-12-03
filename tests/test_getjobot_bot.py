@@ -3,10 +3,13 @@ import contextlib
 import importlib.util
 import io
 import os
+import sqlite3
 import unittest
+from contextlib import closing
 from unittest import mock
 
 from getjobot.telegram import TelegramError
+from prep import db
 from prep.config import load_settings
 from tests.helpers import IsolatedTestCase
 
@@ -147,6 +150,64 @@ class ServeTest(BotTest):
         self.assertIn("ignored a message", logs)
         self.assertNotIn("SECRET", logs)
         self.assertNotIn(str(STRANGER), logs)
+
+
+class SentTest(BotTest):
+    OFFER = {"section": "top", "id": "x:1", "company": "Initech", "title": "SECRET-TITLE", "location": "London",
+             "url": "https://jobs.example.com/x", "why": "8/10 fit", "cv_fit": 6}
+    FOUND = {"offers": [OFFER], "more_left": 0, "still_checking": 0, "held": 0, "waiting_decision": 0}
+
+    def setUp(self) -> None:
+        super().setUp()
+        db.connect(self.prep_db).close()
+        self.answer_with(new_top_offers=self.FOUND)
+
+    def answer_with(self, **found: dict) -> None:
+        async def ask(*args: object) -> str:
+            args[4].update(found)
+            return "Here."
+        self.patch(agent, "ask", ask)
+
+    def recorded(self) -> list[str]:
+        with closing(db.connect(self.prep_db)) as conn:
+            return [o["getjo_job_id"] for o in db.sent_offers(conn)]
+
+    def test_recorded_after_telegram_accepts(self) -> None:
+        telegram = FakeTelegram([update()])
+        before: list = []
+        send = telegram.send
+        telegram.send = lambda text: (before.extend(self.recorded()), send(text))
+        logs = "".join(self.serve(telegram))
+        self.assertIn("1. SECRET-TITLE", telegram.sent()[0])
+        self.assertEqual((before, self.recorded()), ([], ["x:1"]))
+        self.assertIn("1 offer(s) recorded as sent", logs)
+        self.assertNotIn("SECRET", logs)
+
+    def test_not_recorded_when_telegram_refuses(self) -> None:
+        self.serve(FakeTelegram([update()], send_error=TelegramError("down")))
+        self.assertEqual(self.recorded(), [])
+
+    def test_a_repeated_list_is_not_recorded(self) -> None:
+        self.answer_with(sent_offers={"offers": [{**self.OFFER, "state": "waiting"}], "sent_at": "2026-01-20",
+                                      "waiting_decision": 1})
+        self.serve(FakeTelegram([update()]))
+        self.assertEqual(self.recorded(), [])
+
+    def test_a_failed_answer_is_not_recorded(self) -> None:
+        async def ask(*args: object) -> str:
+            args[4]["new_top_offers"] = self.FOUND
+            raise agent.AgentError("Claude could not be reached")
+        self.patch(agent, "ask", ask)
+        self.serve(FakeTelegram([update()]))
+        self.assertEqual(self.recorded(), [])
+
+    def test_a_record_that_fails_leaves_the_bot_running(self) -> None:
+        with mock.patch.object(db, "record_sent", side_effect=sqlite3.OperationalError("SECRET")):
+            telegram = FakeTelegram([update()], [update()])
+            logs = "".join(self.serve(telegram))
+        self.assertEqual(len(telegram.sent()), 2)
+        self.assertIn("not recorded: OperationalError", logs)
+        self.assertNotIn("SECRET", logs)
 
 
 class CommandTest(BotTest):

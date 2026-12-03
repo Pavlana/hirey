@@ -31,7 +31,7 @@ from getjobot.evals import score
 from getjobot.server import server
 from prep import db
 from prep.config import REPO_ROOT, Settings, load_settings
-from prep.seed_example import build_getjo_db, build_prep_db
+from prep.seed_example import add_search_example, build_getjo_db, build_prep_db
 
 DATA_FILE = Path(__file__).parent / "data.json"
 RESULTS = REPO_ROOT / "data" / "getjobot-evals"
@@ -81,12 +81,14 @@ def now() -> str:
 def build_databases(folder: Path) -> Settings:
     """The made-up databases in `folder`, and settings that point at them."""
     data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-    settings = dataclasses.replace(load_settings(), prep_db=folder / "prep.db", getjo_db=folder / "jobs.db")
+    settings = dataclasses.replace(load_settings(), prep_db=folder / "prep.db", getjo_db=folder / "jobs.db",
+                                   criteria_file=REPO_ROOT / "criteria.example.md", top_per_week=5)
     build_getjo_db(settings.getjo_db, data["getjo_jobs"])
     build_prep_db(settings.prep_db, data)
+    add_search_example(settings.prep_db, data, db.today_iso())
+    sent = {job["id"]: job for job in data["getjo_jobs"] if job["id"] in data["sent"]}
     with closing(db.connect(settings.prep_db)) as conn:
-        for decision in data["decisions"]:
-            db.record_decision(conn, {"id": decision["job"]}, decision["decision"], decision["reason"])
+        db.record_sent(conn, [{**job, "section": "top"} for job in sent.values()])
     return settings
 
 

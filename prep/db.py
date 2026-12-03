@@ -474,6 +474,20 @@ CREATE TABLE IF NOT EXISTS top_picks (
     PRIMARY KEY (week, getjo_job_id)
 );
 
+-- Offers GetJoBot sent to the user's Telegram chat, once per job. Written by getjobot/bot.py only, after Telegram
+-- accepted the message. list_id: the message's list (the highest is the last one); company, title and url are
+-- copied for when getjo drops the job.
+CREATE TABLE IF NOT EXISTS sent_offers (
+    getjo_job_id TEXT PRIMARY KEY,
+    list_id      INTEGER NOT NULL,
+    position     INTEGER NOT NULL,
+    section      TEXT NOT NULL,         -- top / more
+    company      TEXT,
+    title        TEXT,
+    url          TEXT,
+    sent_at      TEXT NOT NULL
+);
+
 -- One row per time a session took a queued item (a request, a job brief or a user message): who took it
 -- (worker: the dev3 task seq from DEV3_TASK_SEQ, NULL for a session outside dev3), when, and how it ended.
 -- result is NULL while it runs; sync_runs() closes it from the item's state: done (done or answered),
@@ -3470,6 +3484,28 @@ def drop_pick(conn: sqlite3.Connection, week: str, job_id: str) -> None:
     """Remove a pick the user never acted on that no longer passes or is no longer open."""
     with conn:
         conn.execute("DELETE FROM top_picks WHERE week = ? AND getjo_job_id = ?", (week, job_id))
+
+
+# --- offers sent by GetJoBot ------------------------------------------------------------------------------------
+
+def record_sent(conn: sqlite3.Connection, offers: list[dict]) -> None:
+    """Record a list of offers (id, section, company, title, url; in the order shown) as sent in one message.
+    A job already recorded keeps its first list."""
+    stamp = now_iso()
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        list_id = conn.execute("SELECT COALESCE(MAX(list_id), 0) + 1 FROM sent_offers").fetchone()[0]
+        conn.executemany("INSERT OR IGNORE INTO sent_offers (getjo_job_id, list_id, position, section, company, title, "
+                         "url, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                         [(o["id"], list_id, position, o["section"], o["company"], o["title"], o["url"], stamp)
+                          for position, o in enumerate(offers, 1)])
+
+
+def sent_offers(conn: sqlite3.Connection) -> list[dict]:
+    """Every offer sent, in the order sent. Empty when the table is not there yet (a read-only reader cannot add it)."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sent_offers'").fetchone():
+        return []
+    return [dict(r) for r in conn.execute("SELECT * FROM sent_offers ORDER BY list_id, position")]
 
 
 # --- recruiter invitations (Draft a reply's "Invitation reply"; prep/search.py evaluates them) ------------------

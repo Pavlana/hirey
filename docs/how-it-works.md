@@ -350,11 +350,14 @@ flowchart LR
     queries -->|"mode=ro"| jobsdb[("getjo jobs.db")]
     server -->|"JSON over stdout: rows"| client
     server -->|"rows"| agent
+    bot -->|"sent_offers, once Telegram accepted"| prepdb
 ```
 
 - The client starts the server; there is no port. The agent sends the question and the tools' rows to the Claude API.
 - The bot polls Telegram, replies only in the user's own chat and ignores everyone else.
-- Nothing is written; the user's own pay and job descriptions never leave.
+- "New" offers are the ready ones never sent before: code chooses and writes the list, not Claude.
+- The server and the agent write nothing. The bot writes one thing, `sent_offers`, once Telegram has accepted a list.
+- The user's own pay and job descriptions never leave.
 
 Reference: [getjobot.md](reference/getjobot.md).
 
@@ -410,7 +413,7 @@ erDiagram
     }
 ```
 
-Not shown: `job_decisions`, `job_briefs` / `brief_requests`, `job_screens` and `top_picks` (keyed by getjo job id),
+Not shown: `job_decisions`, `job_briefs` / `brief_requests`, `job_screens`, `top_picks` and `sent_offers` (keyed by getjo job id),
 `company_checks` / `company_aliases` (keyed by company slug),
 `company_profiles` (keyed by company slug), `cv_versions`, `runs` and the `usage_*` tables.
 
