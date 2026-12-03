@@ -24,7 +24,7 @@ data/*
 *.db-shm
 
 # Secrets
-.env
+*.env
 .env.*
 !.env.example
 

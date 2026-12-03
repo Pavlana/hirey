@@ -1,1 +1,1 @@
-"""GetJoBot: the Hirey MCP server (later the bot that uses it)."""
+"""GetJoBot: the Hirey MCP server, the agent loop and the Telegram bot."""

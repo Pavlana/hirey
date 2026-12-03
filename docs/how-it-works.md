@@ -97,7 +97,7 @@ flowchart TD
 | Learn | tracks, chapters, cards; notes files; explainers | `prep/learn.py`, `prep/learnnotes.py`, `prep/explainers.py` |
 | Evals reader | getjo's eval catalogue and results files, read only | `prep/evals.py` |
 | Search gate | criteria file, gate, ranking, Top 5 picks | `prep/criteria.py`, `prep/search.py` |
-| GetJoBot | read-only MCP server over prep.db and jobs.db; agent loop in the terminal | `getjobot/` |
+| GetJoBot | read-only MCP server over prep.db and jobs.db; agent loop; Telegram bot for the user's chat | `getjobot/` |
 | Pipeline stats | application numbers | `prep/stats.py`, `prep/charts.py` |
 | Markdown | safe, escaped Markdown subset | `prep/md.py` |
 | Settings | TOML settings and env overrides | `prep/config.py` |
@@ -335,6 +335,8 @@ Reference: [evals.md](reference/evals.md).
 
 ```mermaid
 flowchart LR
+    chat["the user's Telegram chat"] <-->|"long polling: question / reply"| bot["getjobot/bot.py<br/>one chat id only"]
+    bot <-->|"question / answer"| agent
     user["question in the terminal"] --> agent["getjobot/agent.py<br/>the loop, at most 6 rounds"]
     agent <-->|"question and tool results / tool requests and answer"| claude["Claude API"]
     agent -->|"start, tools/call"| server
@@ -347,6 +349,7 @@ flowchart LR
 ```
 
 - The client starts the server; there is no port. The agent sends the question and the tools' rows to the Claude API.
+- The bot polls Telegram, replies only in the user's own chat and ignores everyone else.
 - Nothing is written; the user's own pay and job descriptions never leave.
 
 Reference: [getjobot.md](reference/getjobot.md).
@@ -428,7 +431,8 @@ Every key, env var and the launchd job: [configuration.md](reference/configurati
 - **getjo is read-only.** Its database is opened with `mode=ro`; its code is never imported. The `jobs`
   table shape is the only contract.
 - **Nothing is sent or applied.** Hirey never applies to a job, sends email or contacts anyone. Drafts
-  are copied and sent by the user.
+  are copied and sent by the user. The one exception: the GetJoBot bot replies in the user's own Telegram
+  chat, when asked there.
 - **Loopback only.** The dashboard binds to 127.0.0.1, checks the Host header and refuses cross-origin
   posts. It makes no outgoing requests besides the optional local `dev3 message`.
 - **The ping carries ids only**, never message text, form text or pay.

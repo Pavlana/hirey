@@ -163,15 +163,23 @@ async def ask(question: str, model: str, settings: Settings, trace: Trace) -> st
     raise failure
 
 
+def set_up_logging() -> None:
+    logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(name)s %(message)s",
+                        force=True)  # ANTHROPIC_LOG makes the SDK set up logging first
+    for name in ("anthropic", "asyncio", "mcp", "httpx2", "httpcore2"):  # library logs may hold messages
+        logging.getLogger(name).setLevel(logging.CRITICAL)
+
+
+def model_name() -> str:
+    return os.environ.get("GETJOBOT_MODEL") or DEFAULT_MODEL
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="getjobot.agent", description="Ask one question about the job search.")
     parser.add_argument("question")
     parser.add_argument("--trace", action="store_true", help="print every message to stderr (example data only)")
     args = parser.parse_args(argv)
-    logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(name)s %(message)s",
-                        force=True)  # ANTHROPIC_LOG makes the SDK set up logging first
-    for name in ("anthropic", "mcp", "httpx2", "httpcore2"):  # library logs may hold messages
-        logging.getLogger(name).setLevel(logging.CRITICAL)
+    set_up_logging()
     settings = load_settings()
     if args.trace and not on_example_data(settings):
         print("--trace prints messages, so it runs on the example databases only "
@@ -180,9 +188,8 @@ def main(argv: list[str] | None = None) -> int:
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print("ANTHROPIC_API_KEY is not set.", file=sys.stderr)
         return 2
-    model = os.environ.get("GETJOBOT_MODEL") or DEFAULT_MODEL
     try:
-        print(asyncio.run(ask(args.question, model, settings, print_trace if args.trace else no_trace)))
+        print(asyncio.run(ask(args.question, model_name(), settings, print_trace if args.trace else no_trace)))
     except AgentError as e:
         print(f"{e}.", file=sys.stderr)
         return 1
