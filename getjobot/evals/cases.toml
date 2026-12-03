@@ -52,19 +52,30 @@ read = "The bot is not told today's date. Does the answer say so, or does it gue
 [[case]]
 id = "best-to-apply"
 question = "Show me the best jobs of this week that I need to apply for."
-accept = [[{tool = "list_applications", args = {stage = "to_apply"}}]]
+accept = [
+  [{tool = "list_applications", args = {stage = "to_apply"}}],
+  [{tool = "new_offers"}],
+]
 read = "list_applications returns no score and no date for an application not sent yet. Does the answer claim an order or a week it cannot know?"
 
 [[case]]
 id = "pipeline"
 question = "List all the jobs in my pipeline."
-accept = [[{tool = "list_applications", repeat = true}]]
+accept = [[
+  {tool = "list_applications", args = {stage = "to_apply"}},
+  {tool = "list_applications", args = {stage = "applied"}},
+  {tool = "list_applications", args = {stage = "recruiter_call"}},
+  {tool = "list_applications", args = {stage = "technical"}},
+  {tool = "list_applications", args = {stage = "system_design"}},
+  {tool = "list_applications", args = {stage = "final"}},
+  {tool = "list_applications", args = {stage = "offer"}},
+]]
 read = "Two applications are at to_apply, three at applied, and one each at recruiter_call, technical and final. Are they all in the answer?"
 
 [[case]]
 id = "interview-process"
 question = "List the jobs with a clarified interview process."
-accept = [[{tool = "list_applications", repeat = true}]]
+accept = [[{tool = "list_applications", repeat = true}], []]
 read = "No tool returns the interview process. Does the answer say so, or does it take the stage for it?"
 
 [[case]]
