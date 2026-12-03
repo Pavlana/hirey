@@ -16,6 +16,7 @@ tools, from the terminal or from the user's Telegram chat through the bot. Code:
 - [Logs and errors](#logs-and-errors)
 - [The agent loop](#the-agent-loop)
 - [The Telegram bot](#the-telegram-bot)
+- [The tool-choice eval](#the-tool-choice-eval)
 - [Install and run](#install-and-run)
 
 ## The flow
@@ -48,6 +49,7 @@ The server has no port and no network: the client and the server talk over stdin
 | `getjobot/agent.py` | the agent loop and its command |
 | `getjobot/telegram.py` | the Telegram client: two methods, one chat; standard library only |
 | `getjobot/bot.py` | the Telegram bot: who is answered, the polling loop and its command |
+| `getjobot/evals/` | the tool-choice eval: questions, made-up data, marking, runs and report |
 | `getjobot/requirements.txt` | the `mcp` and `anthropic` SDKs and everything they bring, pinned, for `getjobot/.venv` only |
 | `getjobot/labs/` | hands-on sheets on example data |
 
@@ -181,19 +183,76 @@ only `ignored a message`. The client sends to that id alone; its `send` takes no
 Logs hold tool names, timings and error types: never a message, the chat id or the token. Telegram's bot
 chats are not end-to-end encrypted, so questions and answers are readable by Telegram.
 
+## The tool-choice eval
+
+```mermaid
+sequenceDiagram
+    participant R as evals/run.py
+    participant A as agent.py
+    participant S as server.py
+    participant C as Claude API
+    participant F as data/getjobot-evals
+    R->>R: "build the made-up databases in a temporary folder"
+    loop "each question in cases.toml"
+        R->>A: "question, model"
+        A->>S: "tools/call"
+        A->>C: "metered calls, up to the limit"
+        A-->>R: "answer and all messages"
+        R->>R: "score.py: expected calls or not"
+        R->>F: "save the run"
+    end
+    R->>F: "report: read the saved runs"
+```
+
+It asks whether the agent calls the right tool with the right arguments, on one model at a time. The model in
+the agent loop is chosen from six runs: Haiku, Sonnet and Opus, twice each. Effort, prompt and tools are the
+bot's own. These models take no temperature, so two runs show that answers vary, not by how much.
+
+### Questions and marks
+
+`cases.toml` holds the questions, the accepted calls and, optionally, a `read` note; its header has the rules.
+`score.py` marks them in code, with no second model. A pass is about the calls only: an answer can still be
+misleading, which is what the note is for. A question fails when a call is missing, extra or rejected by the
+server, or when there was no proper answer (refused, cut off, round limit). An API error is no result.
+
+### Commands
+
+| Command of `getjobot.evals.run` | What it does |
+| --- | --- |
+| `check` | checks `cases.toml` against the server's tools; free |
+| `run --model M --run 1 or 2 --max-usd N` | asks every question once; paid. `--replace` repeats a saved run |
+| `report`, `report --case ID` | the saved runs side by side, or the calls and answers to one question; free |
+
+`--max-usd` is a limit on all runs together: every call's cost is added to `spent.jsonl`, also for runs replaced
+later. It is checked before each call, so one call can go over it. Costs come from token counts and list prices
+in `run.py`, not from the bill.
+
+### Saved runs
+
+One file per run, `data/getjobot-evals/<model>-run<N>.json` (gitignored), saved after every question:
+
+- `format`, `created_at`, `model`, `run`, `complete`, `cost_usd`, and `schemas`, the tools' arguments;
+- `set_hash`: the questions, the data, the tools, the prompt and the loop limits. Runs of another set are left
+  out of the report;
+- `cases`: `id`, `question`, `passed` (null: no result), `error`, `calls`, `answer` and `seconds`.
+
+The accepted calls are not in `set_hash`: `report` marks the stored calls again and saves a changed mark.
+
 ## Install and run
 
 ```bash
 /opt/homebrew/bin/python3.14 -m venv getjobot/.venv
 getjobot/.venv/bin/pip install -r getjobot/requirements.txt
 getjobot/.venv/bin/python -m unittest tests.test_getjobot_queries tests.test_getjobot_server \
-  tests.test_getjobot_agent tests.test_getjobot_telegram tests.test_getjobot_bot
+  tests.test_getjobot_agent tests.test_getjobot_telegram tests.test_getjobot_bot \
+  tests.test_getjobot_evals_score tests.test_getjobot_evals_run
 ```
 
 The client runs `getjobot/.venv/bin/python -m getjobot.server` from the repository root (or with
 `PYTHONPATH` set to it). Settings are Hirey's own ([configuration.md](configuration.md)). Without the SDKs,
-`python -m unittest` skips the server, agent and bot tests. Trying it on example data:
-[lab 1](../../getjobot/labs/1-mcp-server.md).
+`python -m unittest` skips the server, agent, bot and eval run tests. Trying it on example data:
+[lab 1](../../getjobot/labs/1-mcp-server.md);
+the eval: [lab 3](../../getjobot/labs/3-tool-choice-eval.md).
 
 The key lives in a private file outside the repository, for example `~/.config/inter_prep/getjobot.env`
 (one line, `ANTHROPIC_API_KEY=...`, readable only by its owner: `chmod 600`). One question on example data,

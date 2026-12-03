@@ -124,7 +124,8 @@ read-only MCP server over `prep.db` and getjo's `jobs.db`. Built in steps, the s
 - `telegram.py` and `bot.py`: a Telegram bot for the user's own chat over the agent loop and its two tools, by
   long polling.
 - `prep.cli prepare`: the agent work new offers need is queued without opening the dashboard.
-- Later steps: a tool-choice eval, the Top 5 not sent before, research requests with a confirm button.
+- `evals/`: a tool-choice eval on made-up data, run by the user on three models to choose the bot's.
+- Later steps: the Top 5 not sent before, research requests with a confirm button.
 
 Acceptance of the server step:
 - An MCP client lists the tools and calls each one, with no AI involved, on example data.
@@ -192,3 +193,9 @@ Agent-first work added after the first plan, with no acceptance criteria here. T
   `docs/docs-map.json`, unless the PR says `Docs: not needed, <reason>`. Run by `python -m unittest`
   and by GitHub on every pull request; `/docs-sync` is the routine before `dev3 pr create`;
   `scripts/screenshots.py` retakes the page-level screenshots on example data.
+
+Acceptance of the tool-choice eval step:
+- `check` and `report` call no paid API; `run` needs a spending limit, which covers all runs together.
+- Every question goes through the real loop and server, on made-up data only; a planted fake pay reaches no result.
+- `report` shows the runs of one set side by side: marks, cost and time; an incomplete run is marked.
+- The user adds questions, runs it, reads the failures and chooses the default model.

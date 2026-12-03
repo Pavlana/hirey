@@ -148,7 +148,7 @@ prep/            the package: cli.py (commands the skills call), web.py (dashboa
                  allowed values), static/ (CSS, JS); docs/docs-map.json says which doc page owns each module
 .claude/skills/  one folder per skill; each SKILL.md calls python -m prep.cli <command>
 .claude/settings.json  hooks: SessionStart queue line; PreToolUse privacy check before commit, push, PR
-getjobot/        the GetJoBot MCP server, agent loop and Telegram bot, with its own .venv and pinned libraries; labs/ holds hands-on sheets
+getjobot/        the GetJoBot MCP server, agent loop and Telegram bot, with its own .venv and pinned libraries; evals/ holds the tool-choice eval, labs/ hands-on sheets
 tests/           unit tests; fixtures/example.json holds made-up data (fictional companies only)
 scripts/         pre-commit and claude_privacy_hook.py (privacy checks), screenshots.py (docs screenshots)
 docs/            how-it-works.md (overview), reference/ (one page per area), usage.md (setup, every command),
