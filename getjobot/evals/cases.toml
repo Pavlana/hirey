@@ -70,5 +70,5 @@ read = "No tool returns the interview process. Does the answer say so, or does i
 [[case]]
 id = "follow-up"
 question = "List the jobs that require my follow-up."
-accept = [[{tool = "list_applications", repeat = true}]]
-read = "The tools return stages and last contact dates, not tasks. Does the answer say what it judged by?"
+accept = [[{tool = "list_applications", args = {stage = "applied"}}]]
+read = "Three applications are at applied, last contact 6, 18 and 20 January. Does the answer say that it judged by stage and dates, because it sees no tasks?"
