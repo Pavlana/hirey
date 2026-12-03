@@ -11,6 +11,8 @@ tools, from the terminal or from the user's Telegram chat through the bot. Code:
 - [The flow](#the-flow)
 - [Files](#files)
 - [Tools](#tools)
+- [New offers](#new-offers)
+- [The sent record](#the-sent-record)
 - [What is never returned](#what-is-never-returned)
 - [Read-only databases](#read-only-databases)
 - [Logs and errors](#logs-and-errors)
@@ -47,6 +49,7 @@ The server has no port and no network: the client and the server talk over stdin
 | `getjobot/queries.py` | what may be read: read-only connections and fixed columns; standard library only |
 | `getjobot/server.py` | the MCP tools: descriptions, argument limits, reply shapes, error messages |
 | `getjobot/agent.py` | the agent loop and its command |
+| `getjobot/offers.py` | the offer lists as text, written by code; standard library only |
 | `getjobot/telegram.py` | the Telegram client: two methods, one chat; standard library only |
 | `getjobot/bot.py` | the Telegram bot: who is answered, the polling loop and its command |
 | `getjobot/evals/` | the tool-choice eval: questions, made-up data, marking, runs and report |
@@ -61,6 +64,8 @@ The server has no port and no network: the client and the server talk over stdin
 | Tool | Arguments | Returns |
 | --- | --- | --- |
 | `new_offers` | `min_score` 0-10 (default 6), `limit` 1-25 (default 10) | `total` and `offers`, newest first |
+| `new_top_offers` | none | `offers` (at most five) and the counts below |
+| `sent_offers` | none | `offers` of the last list sent, `sent_at`, `waiting_decision` |
 | `list_applications` | `stage`, one of the application statuses | `total` and `applications`, last changed first |
 
 `new_offers` lists open getjo jobs that are neither tracked nor decided, as New offers does before its own
@@ -71,6 +76,52 @@ There is no other filter, so the description asks the client to fetch 25 before 
 `list_applications` lists every application at one stage now ([allowed values](database.md)). Each has `id`,
 `company`, `role`, `status`, `tier`, `link`, `date_applied` and `last_contact`. An
 offer skipped without an application (`job_decisions`) is not counted at `skipped`.
+
+## New offers
+
+`new_top_offers` gives the next offers never sent before. Code decides what is new; Claude only picks the tool.
+
+- **Order:** the week's Top 5 first (`section` top), by the dashboard's own rule
+  ([search.md](search.md#the-weeks-picks)), then the other passed jobs scored 6 or more (`more`), by rank.
+- **At most five per list**, so one list can hold both. "Show more" is the same call again.
+- **Ready** means the screen, the brief, the company research and the CV fit are all saved.
+- **CV fit** (out of 10) is shown and neither filters nor ranks.
+- **Checked at each call:** closed, expired, decided, tracked and no longer passing jobs are left out.
+- **Recruiters' invitations** keep their place in the Top 5 rule but are left out: the user has them already.
+- **No criteria file** is an error, as there is no Top 5 without it.
+
+| Count | What it counts |
+| --- | --- |
+| `more_left` | ready offers beyond this list |
+| `still_checking` | unsent jobs at the screen, or passed and not ready |
+| `held` | unsent jobs scored 6 or more whose interview style is unknown |
+| `waiting_decision` | offers sent earlier, still open and not acted on |
+
+`sent_offers` gives the last list ("show them again") with each job's `state` now: waiting, closed, no longer passes,
+or what the user did (interested, applied, skipped, tracked). It records nothing.
+
+## The sent record
+
+```mermaid
+sequenceDiagram
+    participant B as bot.py
+    participant A as agent.py
+    participant T as Telegram
+    participant D as prep.db
+    B->>A: "question"
+    A-->>B: "answer, and the tool's offers as data"
+    B->>B: "offers.py writes the list under the answer"
+    B->>T: "sendMessage"
+    T-->>B: "accepted"
+    B->>D: "record_sent: the offers in that list"
+```
+
+- **Where:** the `sent_offers` table in `prep.db`, one row per job, with the list it came in.
+- **Who writes:** `bot.py` only. The server reads it with `mode=ro` and takes a missing table as nothing sent.
+  The terminal and other MCP clients mark nothing.
+- **The list is written by code,** so what is recorded is what was sent. Each job field is put on one line and cut.
+- **Not recorded:** a list Telegram refused, or one whose answer failed, was refused or was cut off.
+- **A list may come twice** when Telegram's acceptance is lost, or the record fails. It is never lost.
 
 ## What is never returned
 
@@ -244,7 +295,7 @@ The accepted calls are not in `set_hash`: `report` marks the stored calls again 
 /opt/homebrew/bin/python3.14 -m venv getjobot/.venv
 getjobot/.venv/bin/pip install -r getjobot/requirements.txt
 getjobot/.venv/bin/python -m unittest tests.test_getjobot_queries tests.test_getjobot_server \
-  tests.test_getjobot_agent tests.test_getjobot_telegram tests.test_getjobot_bot \
+  tests.test_getjobot_agent tests.test_getjobot_offers tests.test_getjobot_telegram tests.test_getjobot_bot \
   tests.test_getjobot_evals_score tests.test_getjobot_evals_run
 ```
 

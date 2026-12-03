@@ -93,7 +93,7 @@ class LoopTest(AgentTest):
         request = claude.requests[0]
         self.assertEqual(request["model"], "claude-sonnet-5-5")
         tools = {tool["name"]: tool for tool in request["tools"]}
-        self.assertEqual(set(tools), {"new_offers", "list_applications"})
+        self.assertEqual(set(tools), {"new_offers", "new_top_offers", "sent_offers", "list_applications"})
         self.assertIn("newest first", tools["new_offers"]["description"])
         self.assertEqual(tools["new_offers"]["input_schema"]["properties"]["limit"]["maximum"], 25)
 
@@ -169,6 +169,33 @@ class LoopTest(AgentTest):
                 self.assertNotIn("123,456", str(raised.exception))
 
 
+class ListsTest(AgentTest):
+    FOUND = {"offers": [], "more_left": 0, "still_checking": 0, "held": 0, "waiting_decision": 0}
+
+    def lists(self, *script: object) -> tuple[str, dict]:
+        lists: dict = {}
+        with mock.patch("getjobot.queries.new_top_offers", return_value=self.FOUND):
+            return self.answer(FakeClaude(*script), lists=lists), lists
+
+    def ask_list(self) -> "Message":
+        return reply(use("new_top_offers", {}), stop="tool_use")
+
+    def test_an_offer_list_is_handed_over(self) -> None:
+        self.assertEqual(self.lists(self.ask_list(), reply(text("Here."))), ("Here.", {"new_top_offers": self.FOUND}))
+
+    def test_other_tools_and_errors_are_not(self) -> None:
+        self.assertEqual(self.lists(reply(use("new_offers", {}), use("sent_offers", {}, "b"), stop="tool_use"),
+                                    reply(text("Sorry."))), ("Sorry.", {}))
+
+    def test_a_list_alone_is_an_answer(self) -> None:
+        self.assertEqual(self.lists(self.ask_list(), reply())[0], "")
+
+    def test_no_proper_answer_hands_over_nothing(self) -> None:
+        for script in ([self.ask_list(), reply(stop="refusal")], [self.ask_list(), reply(stop="max_tokens")],
+                       [self.ask_list() for _ in range(6)]):
+            self.assertEqual(self.lists(*script)[1], {})
+
+
 class PrivacyTest(AgentTest):
     def test_planted_pay_never_reaches_claude_or_the_trace(self) -> None:
         import sqlite3
@@ -196,7 +223,9 @@ class PrivacyTest(AgentTest):
     def test_server_gets_the_databases_and_not_the_key(self) -> None:
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "SECRET-KEY"}):
             env = agent.server_parameters(load_settings()).env
-        self.assertEqual(env, {"PREP_DB": str(self.prep_db), "PREP_GETJO_DB": str(self.getjo_db)})
+        self.assertEqual(env, {"PREP_DB": str(self.prep_db), "PREP_GETJO_DB": str(self.getjo_db),
+                               "PREP_TOP_PER_WEEK": "5",
+                               "PREP_CRITERIA_FILE": str(self.tmp / "private" / "notes" / "criteria.md")})
 
 
 class CommandTest(AgentTest):

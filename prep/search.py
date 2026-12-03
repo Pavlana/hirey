@@ -208,37 +208,50 @@ def _fallback_row(row: dict) -> bool:
     return is_fallback(row["job"]["id"], row["job"].get("score"))
 
 
-def pick_week(conn: sqlite3.Connection, rows: list[dict], decisions: dict, today: str, n: int) -> list[dict]:
-    """The week's open Top picks, filled up to `n` from the ranked passed jobs scored 6+, then, only for slots
-    still empty, from the passed 5s (is_fallback). A pick the user has acted on (decided: Interested, applied,
-    skipped) stays in top_picks for Pipeline stats but is not returned and frees its slot; a pick not acted on
-    that no longer passes is dropped and replaced, and so is a 5 while a passed 6+ job is waiting for a slot
-    (the last-ranked 5 first)."""
-    week = week_start(today)
+def plan_week(picks: list[dict], rows: list[dict], decisions: dict, n: int) -> tuple[list[str], list[str], list[dict]]:
+    """What the week's Top picks become, without writing: `picks` (db.week_picks) that stay, picks to drop, and
+    rows to add. Filled up to `n` from the ranked passed jobs scored 6+, then, only for slots still empty, from the
+    passed 5s (is_fallback). A pick the user has acted on (decided: Interested, applied, skipped) is in none of the
+    three: its row stays for Pipeline stats and its slot is free. A pick not acted on that no longer passes is
+    dropped, and so is a 5 while a passed 6+ job is waiting for a slot (the last-ranked 5 first)."""
     passed = [r for r in rows if r["state"] == "passed"]
     live = {r["job"]["id"] for r in passed}
-    kept = []
-    for pick in db.week_picks(conn, week):
-        if pick["getjo_job_id"] in decisions:
-            continue  # acted on: in the pipeline now; the row stays for Pipeline stats
-        if pick["getjo_job_id"] in live:
-            kept.append(pick)
-        else:
-            db.drop_pick(conn, week, pick["getjo_job_id"])
+    undecided = [p for p in picks if p["getjo_job_id"] not in decisions]  # the others: in the pipeline now
+    kept = [p for p in undecided if p["getjo_job_id"] in live]
+    dropped = [p["getjo_job_id"] for p in undecided if p["getjo_job_id"] not in live]
     have = {p["getjo_job_id"] for p in kept}
     first = [r for r in passed if not _fallback_row(r)]
     waiting = sum(1 for r in first if r["job"]["id"] not in have)
-    spare = [p for p in kept if is_fallback(p["getjo_job_id"], p["score"])]
+    spare = [p["getjo_job_id"] for p in kept if is_fallback(p["getjo_job_id"], p["score"])]
     while spare and len(have) + waiting > n:
-        pick = spare.pop()
-        db.drop_pick(conn, week, pick["getjo_job_id"])
-        have.discard(pick["getjo_job_id"])
+        dropped.append(spare.pop())
+        have.discard(dropped[-1])
+    keep = [p["getjo_job_id"] for p in kept if p["getjo_job_id"] in have]
+    added: list[dict] = []
     for row in first + [r for r in passed if _fallback_row(r)]:
         if len(have) >= n:
             break
         if row["job"]["id"] not in have and row["job"]["id"] not in decisions:
-            db.add_pick(conn, week, row["job"], row["why"])
+            added.append(row)
             have.add(row["job"]["id"])
+    return keep, dropped, added
+
+
+def top_ids(conn: sqlite3.Connection, rows: list[dict], decisions: dict, today: str, n: int) -> list[str]:
+    """The job ids of the week's Top 5, as pick_week would leave them, without writing anything."""
+    keep, _, added = plan_week(db.week_picks(conn, week_start(today)), rows, decisions, n)
+    return keep + [r["job"]["id"] for r in added]
+
+
+def pick_week(conn: sqlite3.Connection, rows: list[dict], decisions: dict, today: str, n: int) -> list[dict]:
+    """The week's open Top picks after plan_week, written to top_picks."""
+    week = week_start(today)
+    keep, dropped, added = plan_week(db.week_picks(conn, week), rows, decisions, n)
+    for job_id in dropped:
+        db.drop_pick(conn, week, job_id)
+    for row in added:
+        db.add_pick(conn, week, row["job"], row["why"])
+    have = {*keep, *(r["job"]["id"] for r in added)}
     return [p for p in db.week_picks(conn, week) if p["getjo_job_id"] in have]
 
 

@@ -109,6 +109,8 @@ Passing unit tests is not "done". A change is done when it has been run the way 
   or request bodies.
 - Exception: the GetJoBot server, agent and bot log to stderr, because stdout carries the MCP messages and
   the answer. Tool names and timings only; the agent's `--trace` prints messages on example data only.
+- GetJoBot's only database write is `sent_offers`, by `getjobot/bot.py` after Telegram accepts a list. The
+  server opens both databases read-only and the agent writes nothing.
 - The dashboard never renders `applications.pay` and escapes every database value.
   Agent-thread messages are shown verbatim, so they may contain pay the user pasted.
 - Pay/salary is stored only in the local database: `applications.pay`, and agent-thread messages
