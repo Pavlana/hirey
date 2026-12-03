@@ -15,6 +15,7 @@ Tests use the fixtures unshifted.
 import json
 import logging
 import sqlite3
+import shutil
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -28,6 +29,8 @@ EXAMPLE_CRITERIA = REPO_ROOT / "criteria.example.md"
 EXAMPLE_PREP_DB = REPO_ROOT / "data" / "example.db"
 EXAMPLE_GETJO_DB = REPO_ROOT / "data" / "example-getjo.db"
 EVALS_FIXTURES = REPO_ROOT / "tests" / "fixtures" / "evals"
+GETJOBOT_EVALS_FIXTURES = REPO_ROOT / "tests" / "fixtures" / "getjobot-evals"
+EXAMPLE_GETJOBOT_EVALS = REPO_ROOT / "data" / "example-getjobot-evals"
 EXAMPLE_GETJO_REPO = REPO_ROOT / "data" / "example-getjo-repo"
 
 log = logging.getLogger("prep.seed")
@@ -192,12 +195,7 @@ def add_invite_example(path: Path, data: dict) -> None:
 def build_evals_example(repo: Path) -> None:
     """A stand-in for getjo's checkout with only evals/catalog.json and evals/results/ (made-up runs),
     for the Evals page: PREP_GETJO_REPO=$PWD/data/example-getjo-repo."""
-    target = repo / "evals"
-    (target / "results").mkdir(parents=True, exist_ok=True)
-    for src in EVALS_FIXTURES.rglob("*"):
-        if src.is_file():
-            dest = target / src.relative_to(EVALS_FIXTURES)
-            dest.write_bytes(src.read_bytes())
+    shutil.copytree(EVALS_FIXTURES, repo / "evals", dirs_exist_ok=True)
 
 
 def main() -> int:
@@ -211,10 +209,12 @@ def main() -> int:
     add_search_example(EXAMPLE_PREP_DB, extra, date.today().isoformat())
     add_invite_example(EXAMPLE_PREP_DB, extra)
     build_evals_example(EXAMPLE_GETJO_REPO)
+    shutil.copytree(GETJOBOT_EVALS_FIXTURES, EXAMPLE_GETJOBOT_EVALS, dirs_exist_ok=True)
     log.info("wrote %s and %s", EXAMPLE_PREP_DB.relative_to(REPO_ROOT), EXAMPLE_GETJO_DB.relative_to(REPO_ROOT))
     log.info("try: PREP_ASSISTANT_TASK= PREP_PREP_ASSISTANT_TASK= PREP_WORKER_RESEARCH= PREP_WORKER_COMMS= PREP_DB=data/example.db PREP_GETJO_DB=$PWD/data/example-getjo.db python -m prep.cli today")
     log.info("or:  PREP_ASSISTANT_TASK= PREP_PREP_ASSISTANT_TASK= PREP_WORKER_RESEARCH= PREP_WORKER_COMMS= PREP_DB=data/example.db PREP_GETJO_DB=$PWD/data/example-getjo.db python -m prep.web --port 8766")
-    log.info("Evals page on made-up runs: add PREP_GETJO_REPO=$PWD/data/example-getjo-repo")
+    log.info("Evals page on made-up runs: add PREP_GETJO_REPO=$PWD/data/example-getjo-repo "
+             "PREP_GETJOBOT_EVALS=$PWD/data/example-getjobot-evals")
     log.info("Top 5 on the example criteria: add PREP_CRITERIA_FILE=$PWD/criteria.example.md")
     return 0
 

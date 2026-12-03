@@ -65,8 +65,9 @@ The empty `PREP_ASSISTANT_TASK=`, `PREP_PREP_ASSISTANT_TASK=`, `PREP_WORKER_RESE
 `PREP_WORKER_COMMS=` keep the example run away from the standing agents set in the settings file:
 its messages and queued research would otherwise be sent to them.
 
-The seed also copies a made-up eval catalogue and runs to `data/example-getjo-repo/`. Add
-`PREP_GETJO_REPO=$PWD/data/example-getjo-repo` to the dashboard command and open `/evals`.
+The seed also copies a made-up eval catalogue and runs to `data/example-getjo-repo/`, and tool-choice runs
+to `data/example-getjobot-evals/`. Add `PREP_GETJO_REPO=$PWD/data/example-getjo-repo
+PREP_GETJOBOT_EVALS=$PWD/data/example-getjobot-evals` to the dashboard command and open `/evals`.
 
 New offers' Top 5 this week needs a criteria file. Add
 `PREP_CRITERIA_FILE=$PWD/criteria.example.md` to the dashboard command (without it, a real

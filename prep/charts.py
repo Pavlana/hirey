@@ -1,4 +1,5 @@
-"""Inline SVG charts for the Pipeline stats and Evals pages: funnel, columns, trend and lines.
+"""Inline SVG charts for the Pipeline stats and Evals pages: funnel, columns,
+trend, lines, rates, heatmap and model dots.
 
 Charts are rendered on the server, so they need no script and no library. They use SVG
 presentation attributes and CSS classes only, because the Content-Security-Policy forbids
@@ -172,3 +173,127 @@ def lines(labels: list[str], series: list[tuple[str, str, list[float | None]]], 
                   f"<title>{_e(name)} at {_e(labels[i])}: {v:.0%}</title></circle>" for i, v in pts]
     return (f'<svg class="chart lines" viewBox="0 0 {width} {height}" role="img" '
             f'aria-label="{_e(", ".join(n for n, _, _ in series))} over {len(labels)} points">{"".join(parts)}</svg>')
+
+
+def _mark(series: int, x: float, y: float, title: str = "") -> str:
+    """A point of series 0, 1 or 2: a circle, a square or a diamond, so colour is never the only sign."""
+    tip = f"<title>{_e(title)}</title>" if title else ""
+    css = f"c{series % 3 + 1} point"
+    if series % 3 == 0:
+        return f'<circle class="{css}" cx="{_n(x)}" cy="{_n(y)}" r="5">{tip}</circle>'
+    if series % 3 == 1:
+        return f'<rect class="{css}" x="{_n(x - 4.5)}" y="{_n(y - 4.5)}" width="9" height="9">{tip}</rect>'
+    return (f'<polygon class="{css}" points="{_n(x)},{_n(y - 6)} {_n(x + 6)},{_n(y)} {_n(x)},{_n(y + 6)} '
+            f'{_n(x - 6)},{_n(y)}">{tip}</polygon>')
+
+
+def _spread(values: list[float], gap: float, high: float) -> list[float]:
+    """Label positions at least `gap` apart and at most `high`, in the order of `values`."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    out = list(values)
+    for prev, i in zip(order, order[1:]):
+        out[i] = max(out[i], out[prev] + gap)
+    limit = high
+    for i in reversed(order):
+        out[i] = min(out[i], limit)
+        limit = out[i] - gap
+    return out
+
+
+def rates(labels: list[str], series: list[tuple[str, list[tuple[float | None, str]]]], marks: dict[int, int],
+          width: int = 480, height: int = 250) -> str:
+    """Up to three rates (0..1) over runs, oldest first. A series is (name, one (rate, "n of m") per
+    run); its name stands at the line's end. `marks` puts a numbered dashed line before run i, for a
+    change explained under the chart. Labels (two lines at most, split on a space) thin out when crowded."""
+    if not labels or not any(v is not None for _, vals in series for v, _ in vals):
+        return ""
+    left, right, top, bottom = 44, 92, 30, 44
+    plot_w, plot_h = width - left - right, height - top - bottom
+    step = plot_w / max(len(labels) - 1, 1)
+    x_of = lambda i: left + (i * step if len(labels) > 1 else plot_w / 2)  # noqa: E731
+    y_of = lambda v: top + plot_h * (1 - min(max(v, 0.0), 1.0))  # noqa: E731
+    parts = [f'<line class="grid" x1="{left}" x2="{width - right}" y1="{_n(y_of(m))}" y2="{_n(y_of(m))}"/>'
+             f'<text class="axis" x="{left - 8}" y="{_n(y_of(m) + 4)}" text-anchor="end">{m:.0%}</text>'
+             for m in (0.0, 0.5, 1.0)]
+    every = -(-len(labels) // 5)
+    for i, label in enumerate(labels):
+        if (len(labels) - 1 - i) % every == 0:
+            for line, text in enumerate(label.split(" ", 1)):
+                parts.append(f'<text class="axis" x="{_n(x_of(i))}" y="{_n(height - bottom + 20 + 16 * line)}" '
+                             f'text-anchor="middle">{_e(text)}</text>')
+    for i, number in marks.items():
+        x = (x_of(i - 1) + x_of(i)) / 2
+        parts.append(f'<line class="change-line" x1="{_n(x)}" x2="{_n(x)}" y1="20" y2="{_n(top + plot_h)}"/>'
+                     f'<text class="change-label" x="{_n(x)}" y="14" text-anchor="middle">{number}</text>')
+    ends = []
+    for k, (name, values) in enumerate(series):
+        pts = [(i, v, note) for i, (v, note) in enumerate(values) if v is not None]
+        if not pts:
+            continue
+        if len(pts) > 1:
+            coords = " ".join(f"{_n(x_of(i))},{_n(y_of(v))}" for i, v, _ in pts)
+            parts.append(f'<polyline class="trend-line c{k % 3 + 1}" points="{coords}" fill="none" stroke="currentColor"/>')
+        parts += [_mark(k, x_of(i), y_of(v), f"{name}, {labels[i]}: {note} · {v:.0%}") for i, v, note in pts]
+        ends.append((k, name, y_of(pts[-1][1])))
+    for (k, name, _), y in zip(ends, _spread([y for _, _, y in ends], 20, top + plot_h)):
+        parts.append(_mark(k, width - right + 14, y)
+                     + f'<text class="chart-value" x="{width - right + 24}" y="{_n(y + 4)}">{_e(name)}</text>')
+    return (f'<svg class="chart rates" viewBox="0 0 {width} {height}" role="img" '
+            f'aria-label="{_e(", ".join(n for n, _ in series))} over {len(labels)} runs">{"".join(parts)}</svg>')
+
+
+def heatmap(rows: list[tuple[str, list[int]]], cols: list[str], width: int = 400) -> str:
+    """Counts as a grid of (row label, one count per column). Darkest to lightest by the share of the
+    row, the count in every cell; a cell whose row and column share a name is outlined."""
+    if not rows or not any(n for _, counts in rows for n in counts):
+        return ""
+    left, top, cell_h, gap = 92, 26, 58, 4
+    cell_w = (width - left) / len(cols)
+    parts = [f'<text class="chart-value" x="{_n(left + cell_w * (c + .5))}" y="16" text-anchor="middle">{_e(name)}</text>'
+             for c, name in enumerate(cols)]
+    for r, (label, counts) in enumerate(rows):
+        total, y = sum(counts), top + r * cell_h
+        mid = y + cell_h / 2
+        parts.append(f'<text class="chart-label" x="0" y="{_n(mid - 2)}">{_e(label)}</text>'
+                     f'<text class="axis" x="0" y="{_n(mid + 15)}">{total} job{"" if total == 1 else "s"}</text>')
+        for c, n in enumerate(counts):
+            x = left + c * cell_w
+            share = n / total if total else 0
+            shade = f"s{4 + min(int(share * 5), 4)}"  # s4..s8
+            css = f"{shade} heat" if n else "heat-zero"
+            same = " heat-same" if cols[c] == label else ""
+            parts.append(f'<rect class="{css}{same}" x="{_n(x + gap / 2)}" y="{_n(y + gap / 2)}" width="{_n(cell_w - gap)}" '
+                         f'height="{cell_h - gap}" rx="6"><title>labelled {_e(label)}, scored {_e(cols[c])}: '
+                         f'{n} of {total}</title></rect>'
+                         f'<text class="heat-value {_k(shade) if n else "heat-none"}" x="{_n(x + cell_w / 2)}" y="{_n(mid + 6)}" '
+                         f'text-anchor="middle">{n}</text>')
+    return (f'<svg class="chart heatmap" viewBox="0 0 {width} {top + len(rows) * cell_h}" role="img" '
+            f'aria-label="Labels against verdicts">{"".join(parts)}</svg>')
+
+
+def model_dots(rows: list[tuple[str, list[tuple[str, float | None, str]], str]], width: int = 480) -> str:
+    """Pass rates on one 0-100% scale, a row per model: (label, its runs as (name, rate or None, tooltip),
+    the text at the right). Runs sit one under the other, joined; a run without a rate has no dot."""
+    if not rows:
+        return ""
+    left, right, row_h, bottom = 112, 104, 46, 24
+    plot_w, floor = width - left - right, len(rows) * row_h
+    x_of = lambda v: left + plot_w * min(max(v, 0.0), 1.0)  # noqa: E731
+    parts = [f'<line class="grid" x1="{_n(x_of(m))}" x2="{_n(x_of(m))}" y1="0" y2="{floor}"/>'
+             f'<text class="axis" x="{_n(x_of(m))}" y="{floor + 18}" text-anchor="middle">{m:.0%}</text>'
+             for m in (0.0, 0.5, 1.0)]
+    for r, (label, runs, text) in enumerate(rows):
+        mid = r * row_h + row_h / 2
+        dots = [(x_of(rate), mid + 8 * (2 * i - len(runs) + 1), name, tip)
+                for i, (name, rate, tip) in enumerate(runs) if rate is not None]
+        parts.append(f'<line class="grid" x1="{left}" x2="{width - right}" y1="{_n(mid)}" y2="{_n(mid)}"/>'
+                     f'<text class="chart-label" x="0" y="{_n(mid + 5)}">{_e(_fit(label, left - 6, 8))}'
+                     f'<title>{_e(label)}</title></text>'
+                     f'<text class="chart-value" x="{width}" y="{_n(mid + 5)}" text-anchor="end">{_e(text)}</text>')
+        if len(dots) > 1:
+            coords = " ".join(f"{_n(x)},{_n(y)}" for x, y, _, _ in dots)
+            parts.append(f'<polyline class="trend-line c1" points="{coords}" fill="none" stroke="currentColor"/>')
+        parts += [f'<circle class="c1 point" cx="{_n(x)}" cy="{_n(y)}" r="6"><title>{_e(f"{label}, {name}: {tip}")}</title></circle>'
+                  for x, y, name, tip in dots]
+    return (f'<svg class="chart model-dots" viewBox="0 0 {width} {floor + bottom}" role="img" '
+            f'aria-label="Pass rate of {len(rows)} models">{"".join(parts)}</svg>')

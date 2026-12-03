@@ -9,13 +9,14 @@ from pathlib import Path
 from unittest import mock
 
 from prep import evals
-from prep.config import load_settings
+from prep.config import ConfigError, load_settings
 from tests.test_web import WebTestCase
 
 FIXTURE = Path(__file__).parent / "fixtures" / "evals"
 RUNPY = "runpy-ci-20260118T111500.json"
 OLD_RUNPY = "runpy-ci-20260114T101500.json"
 PROMPTFOO = "promptfoo-ci-20260119T120000.json"
+TOOL_RUNS = Path(__file__).parent / "fixtures" / "getjobot-evals"
 REPORT = "promptfoo-ci-20260119T120000.html"
 
 
@@ -24,6 +25,11 @@ class EvalsTestCase(WebTestCase):
         super().setUp()
         self.repo = self.tmp / "getjo-repo"
         shutil.copytree(FIXTURE, self.repo / "evals")
+        self.tool_runs = self.tmp / "getjobot-evals"
+        shutil.copytree(TOOL_RUNS, self.tool_runs)
+        patcher = mock.patch.dict(os.environ, {"PREP_GETJOBOT_EVALS": str(self.tool_runs)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.use_repo(self.repo)
 
     def use_repo(self, repo: Path | str) -> None:
@@ -74,10 +80,11 @@ class ResultsTest(EvalsTestCase):
     def test_list_results_oldest_first_json_only(self) -> None:
         (self.results() / "notes.txt").write_text("x")
         (self.results() / "runpy-ci-latest.json").write_text("{}")
-        names = [f["name"] for f in evals.list_results(self.repo)]
+        names = [f["name"] for f in evals.list_results(self.repo) if f["set"] != "scoring"]
         self.assertEqual(names, ["runpy-ci-20260110T091500.json", OLD_RUNPY, RUNPY, PROMPTFOO])
-        self.assertTrue(evals.list_results(self.repo)[-1]["html"])
-        self.assertEqual(evals.list_results(self.repo)[2]["when"], "2026-01-18 11:15")
+        by_name = {f["name"]: f for f in evals.list_results(self.repo)}
+        self.assertTrue(by_name[PROMPTFOO]["html"])
+        self.assertEqual(by_name[RUNPY]["when"], "2026-01-18 11:15")
         self.assertEqual(evals.list_results(None), [])
 
     def test_runpy_summary(self) -> None:
@@ -255,3 +262,125 @@ class PageTest(EvalsTestCase):
         (self.repo / "evals" / "catalog.json").unlink()
         _, _, body = self.get("/evals")
         self.assertIn("no eval catalogue here yet", body)
+
+
+class DashboardTest(EvalsTestCase):
+    def scoring_file(self, index: int = -1) -> Path:
+        return sorted(self.results().glob("runpy-scoring-*.json"))[index]
+
+    def edit(self, path: Path, **changes: object) -> None:
+        path.write_text(json.dumps({**json.loads(path.read_text()), **changes}))
+
+    def test_changes_between_runs(self) -> None:
+        runs = evals.scoring_runs(self.repo)
+        self.assertEqual([r["changes"] for r in runs], [
+            [], ["dealbreakers 2 → 3"], ["1 label changed"], ["prompt a1b2c3d → 0f9e8d7"], []])
+        self.assertEqual([r["relabelled"] for r in runs], [False, False, True, False, False])
+
+    def test_every_setup_change_and_job_swap_is_named(self) -> None:
+        path = self.scoring_file()
+        cases = json.loads(path.read_text())["cases"]
+        cases[0]["job_id"] = "example:other"
+        self.edit(path, cases=cases, model="claude-opus-5-5", threshold=6, skip_max=2, commit="9999999zz")
+        self.assertEqual(evals.scoring_runs(self.repo)[-1]["changes"],
+                         ["2 jobs added or removed", "model claude-sonnet-5 → claude-opus-5-5", "threshold 7 → 6",
+                          "skip limit 3 → 2", "commit 4444444 → 9999999"])
+
+    def test_delta(self) -> None:
+        def rate(hits: int, total: int) -> dict:
+            return {"hits": hits, "total": total, "rate": hits / total if total else None}
+        self.assertEqual(evals.delta(rate(24, 31), rate(25, 31)), "+1 job")
+        self.assertEqual(evals.delta(rate(5, 9), rate(3, 9)), "-2 jobs")
+        self.assertEqual(evals.delta(rate(5, 9), rate(5, 9)), "no change")
+        self.assertEqual(evals.delta(rate(5, 9), rate(5, 10)), "was 5 of 9")
+        self.assertEqual(evals.delta(rate(0, 0), rate(5, 10)), "")
+
+    def test_page_numbers_first_cards_after_about_last(self) -> None:
+        _, _, body = self.get("/evals")
+        order = [body.index(t) for t in ("19 of 20 jobs · +1 job", "Scoring over time", "Latest run",
+                                         "Models · pass rate", 'id="eval-runpy-private"', "How evals fit together")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("before 15/01 11:00: 1 label changed", body)
+        self.assertEqual(body.count('class="chart rates"'), 1)
+        self.assertEqual(body.count('class="chart heatmap"'), 1)
+        self.assertEqual(body.count('class="chart model-dots"'), 2)
+        self.assertNotIn("style=", body.split("<main")[1])
+        self.assertNotIn("sweep", body.split('id="eval-')[0].lower())
+        self.assertIn('<details class="card card-wide eval-about">', body)
+
+    def test_relabelled_run_is_not_compared(self) -> None:
+        for path in sorted(self.results().glob("runpy-scoring-*.json"))[3:]:
+            path.unlink()
+        _, _, body = self.get("/evals")
+        self.assertIn("not comparable: labels differ", body)
+        self.assertIn("changed: 1 label changed", body)
+
+    def test_one_run_and_an_unreadable_one(self) -> None:
+        for path in sorted(self.results().glob("runpy-scoring-*.json"))[:-1]:
+            path.unlink()
+        (self.results() / "runpy-scoring-20260122T090000.json").write_text("{broken")
+        status, _, body = self.get("/evals")
+        self.assertEqual(status, 200)
+        self.assertIn("19 of 20 jobs</small>", body)
+        self.assertIn('class="chart rates"', body)
+
+    def test_odd_files_do_not_break_the_page(self) -> None:
+        self.edit(self.scoring_file(), confusion={"apply": "x"}, cases=None, agreement=None)
+        (self.results() / "runpy-scoring-99999999T999999.json").write_text("{}")
+        (self.tool_runs / "claude-opus-5-5-run1.json").write_text('{"cases": 5, "run": "one"}')
+        self.assertEqual(self.get("/evals")[0], 200)
+
+    def test_tool_choice_incomplete_run_has_no_rate(self) -> None:
+        tools = evals.tool_choice(self.tool_runs)
+        rates = {m["model"]: [r["rate"] for r in m["runs"]] for m in tools["models"]}
+        self.assertEqual(rates["claude-opus-5-5"], [1.0, None])
+        self.assertEqual(rates["claude-sonnet-5-5"], [0.875, 1.0])
+        self.assertEqual([(t["model"], t["passed"], t["total"]) for t in evals.model_totals(tools)],
+                         [("claude-haiku-5-5", 11, 16), ("claude-sonnet-5-5", 15, 16), ("claude-opus-5-5", 8, 8)])
+        self.assertIn("Haiku 11 of 16 · Sonnet 15 of 16 · Opus 8 of 8", self.get("/evals")[2].replace("\u00a0", " "))
+        self.assertIn("8/8, –", self.get("/evals")[2])
+
+    def test_tool_choice_tile_names_the_shared_total_once(self) -> None:
+        (self.tool_runs / "claude-opus-5-5-run2.json").unlink()
+        (self.tool_runs / "claude-haiku-5-5-run2.json").unlink()
+        (self.tool_runs / "claude-sonnet-5-5-run2.json").unlink()
+        body = self.get("/evals")[2]
+        self.assertIn("Haiku 6 · Sonnet 7 · Opus 8<", body.replace("\u00a0", " "))
+        self.assertIn("of 8 cases, complete runs added up", body)
+
+    def test_tool_choice_keeps_only_the_newest_set(self) -> None:
+        for path in self.tool_runs.glob("claude-haiku*"):
+            self.edit(path, set_hash="older", created_at="2026-01-01T00:00:00Z")
+        tools = evals.tool_choice(self.tool_runs)
+        self.assertEqual(([m["model"] for m in tools["models"]], tools["left_out"]),
+                         (["claude-sonnet-5-5", "claude-opus-5-5"], 2))
+        self.assertIn("2 run(s) on other questions", self.get("/evals")[2])
+
+    def test_tool_choice_ignores_other_files_and_links(self) -> None:
+        (self.tool_runs / "spent.jsonl").write_text("{}")
+        (self.tool_runs / "claude-x-run1.json").symlink_to(self.scoring_file())
+        self.assertEqual(sum(len(m["runs"]) for m in evals.tool_choice(self.tool_runs)["models"]), 6)
+
+    def test_empty_states(self) -> None:
+        shutil.rmtree(self.results())
+        shutil.rmtree(self.tool_runs)
+        status, _, body = self.get("/evals")
+        self.assertEqual(status, 200)
+        for text in ("no scoring runs yet", "No runs of the hand-labelled", "No run to show yet",
+                     "No tool-choice runs yet", "No promptfoo runs yet", "no complete run yet"):
+            self.assertIn(text, body)
+
+    def test_tool_choice_shows_without_getjo(self) -> None:
+        self.use_repo("")
+        self.assertIn("sonnet-5-5", self.get("/evals")[2])
+
+    def test_dashboard_escapes_values(self) -> None:
+        self.edit(self.scoring_file(), model="<b>m</b>")
+        self.edit(self.tool_runs / "claude-opus-5-5-run1.json", model="<i>t</i>")
+        body = self.get("/evals")[2]
+        self.assertNotIn("<b>m</b>", body)
+        self.assertNotIn("<i>t</i>", body)
+
+    def test_setting_must_be_absolute(self) -> None:
+        with mock.patch.dict(os.environ, {"PREP_GETJOBOT_EVALS": "data/x"}), self.assertRaises(ConfigError):
+            load_settings()

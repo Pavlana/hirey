@@ -4365,10 +4365,11 @@ def _evals_header() -> str:
     flow = '<span class="eval-arrow" aria-hidden="true">→</span>'.join(
         f'<span class="eval-step"><strong>{h(a)}</strong><small>{h(b)}</small></span>' for a, b in EVALS_FLOW)
     places = "".join(f'<li><strong>{h(a)}</strong> {h(b)}</li>' for a, b in EVALS_PLACES)
-    return _card("How evals fit together",
-                 f'<div class="eval-flow">{flow}</div><ul class="eval-places">{places}</ul>'
-                 + _note("Read from getjo's evals/catalog.json and evals/results/, never written. Results hold "
-                         "case titles, companies and reasons: shown here only, on this machine."), cls="card-wide")
+    body = (f'<div class="eval-flow">{flow}</div><ul class="eval-places">{places}</ul>'
+            + _note("Read from getjo's evals/catalog.json and evals/results/, never written. Results hold "
+                    "case titles, companies and reasons: shown here only, on this machine."))
+    return ('<details class="card card-wide eval-about"><summary>How evals fit together</summary>'
+            f'<div class="card-body">{body}</div></details>')
 
 
 def _evals_empty(settings: Settings, catalog: dict) -> str:
@@ -4441,6 +4442,126 @@ def _eval_card(e: dict) -> str:
             f'{_code_refs(e["code"])}</article>')
 
 
+HEADLINE_NAMES = {"agreement": "Agreement", "apply_precision": "Apply precision", "apply_recall": "Apply recall"}
+
+
+def _run_link(run: dict, text: str) -> str:
+    return f'<a href="/evals/run?{h(urlencode({"file": run["name"]}))}">{h(text)}</a>'
+
+
+def _evals_tiles(scoring: list[dict], tools: dict) -> str:
+    """The headline numbers: the newest scoring run's rates with their change in jobs, and each
+    model's total in the tool-choice eval."""
+    tiles = ""
+    last = scoring[-1] if scoring else None
+    prev = scoring[-2] if len(scoring) > 1 else None
+    for key, name in HEADLINE_NAMES.items():
+        if last is None:
+            tiles += _tile(name, "–", "<small>no scoring runs yet</small>")
+            continue
+        rate = last["summary"]["metrics"][key]
+        notes = [f"{rate['hits']} of {rate['total']} jobs"] if rate["rate"] is not None else []
+        if prev:
+            change = evals.delta(prev["summary"]["metrics"][key], rate)
+            notes.append("not comparable: labels differ" if change and last["relabelled"] else change)
+        since = f"<small>changed: {h(', '.join(last['changes']))}</small>" if last["changes"] else ""
+        tiles += _tile(name, _pct(rate["rate"]), f"<small>{h(' · '.join(n for n in notes if n))}</small>{since}")
+    return tiles + _tool_choice_tile(evals.model_totals(tools))
+
+
+def _tool_choice_tile(totals: list[dict]) -> str:
+    """Every model's passed cases, side by side: "Haiku 14 · Sonnet 16 · Opus 15", "of 20"."""
+    label = "GetJoBot tool choice"
+    if not totals:
+        return _tile(label, "–", "<small>no complete run yet</small>")
+    families = [_model_name(t["model"]).split("-")[0].capitalize() for t in totals]
+    names = families if len(set(families)) == len(families) else [_model_name(t["model"]) for t in totals]
+    sizes = {t["total"] for t in totals}
+    same = len(sizes) == 1
+    parts = (f"{n} {t['passed']}" + ("" if same else f" of {t['total']}") for n, t in zip(names, totals))
+    text = " · ".join(p.replace(" ", "\u00a0") for p in parts)  # a line breaks between models only
+    note = f"of {sizes.pop()} cases, complete runs added up" if same else "complete runs added up"
+    return (f'<div class="tile"><span class="label">{label}</span><span class="value value-text">{h(text)}</span>'
+            f"<small>{h(note)}</small></div>")
+
+
+def _evals_trend(scoring: list[dict]) -> str:
+    if not scoring:
+        return _card("Scoring over time", _empty("No runs of the hand-labelled scoring eval yet.",
+                                                 "Run in getjo: python -m evals.run"))
+    labels = [f"{r['when'][8:10]}/{r['when'][5:7]} {r['when'][11:]}" for r in scoring]
+    series = [(name.removeprefix("Apply ").lower(),
+               [(m["rate"], f"{m['hits']} of {m['total']}") for m in (r["summary"]["metrics"][key] for r in scoring)])
+              for key, name in HEADLINE_NAMES.items()]
+    changed = [i for i, r in enumerate(scoring) if r["changes"]]
+    items = "".join(f"<li>before {h(labels[i])}: {h(', '.join(scoring[i]['changes']))}</li>" for i in changed)
+    chart = charts.rates(labels, series, {i: n for n, i in enumerate(changed, 1)})
+    listed = f'<ol class="eval-changes">{items}</ol>' if items else ""
+    return _card("Scoring over time",
+                 (chart or _empty("These runs have no rates."))
+                 + (listed or _note("No label, model, prompt, threshold, dealbreaker or commit change between these runs."))
+                 + _note("The prompt hash covers the prompt template, not the criteria or CV filled into it, so a "
+                         "rate can move without a mark. Precision and recall are for apply."),
+                 count=len(scoring))
+
+
+def _evals_confusion(scoring: list[dict]) -> str:
+    if not scoring:
+        return _card("Latest run", _empty("No run to show yet."))
+    last = scoring[-1]
+    confusion = last["summary"]["confusion"]
+    rows = [(e, confusion[e] if isinstance(confusion.get(e), dict) else {}) for e in evals.LABELS]
+    cols = [*evals.LABELS, *(["unscored"] if any(_count(row, "unscored") for _, row in rows) else [])]
+    chart = charts.heatmap([(e, [_count(row, c) for c in cols]) for e, row in rows], cols)
+    return _card("Latest run", (chart or _empty("No confusion matrix in this file."))
+                 + _note("Rows: your labels. Columns: getjo's verdicts. Outlined cells agree; lighter is a larger "
+                         "share of the row."), action=_run_link(last, "open the run"))
+
+
+def _count(row: dict, key: str) -> int:
+    value = row.get(key)
+    return value if isinstance(value, int) else 0
+
+
+def _model_name(model: str) -> str:
+    return model.removeprefix("claude-")
+
+
+def _evals_models(promptfoo: dict | None, tools: dict) -> str:
+    rows = []
+    for m in tools["models"]:
+        runs = [(f"run {r['run']}", r["rate"], f"{r['passed']} of {r['total']}") for r in m["runs"]]
+        text = ", ".join(f"{r['passed']}/{r['total']}" if r["rate"] is not None else "–" for r in m["runs"])
+        rows.append((_model_name(m["model"]), runs, text))
+    left_out = f" {tools['left_out']} run(s) on other questions, data or prompt are left out." if tools["left_out"] else ""
+    tool_body = (charts.model_dots(rows)
+                 + _note("A dot per run, run 1 on top. An incomplete run shows – and has no dot. Marked by the last "
+                         "getjobot.evals.run report: stale after an edit of cases.toml until the next one." + left_out)
+                 if rows else _empty("No tool-choice runs yet.", "They are read from the getjobot_evals folder."))
+    if promptfoo is None:
+        pf_body = _empty("No promptfoo runs yet.", "Run in getjo: evals/promptfoo/run.sh ci")
+    else:
+        pf_rows = []
+        for m in promptfoo["summary"]["per_model"]:
+            total = m["pass"] + m["fail"] + m["error"]
+            text = f"{m['pass']}/{total}" + (f", {m['error']} err" if m["error"] else "")
+            pf_rows.append((_model_name(m["label"]), [("latest", m["pass"] / total if total else None,
+                                                       f"{m['pass']} of {total}")], text))
+        pf_body = (charts.model_dots(pf_rows) or _empty("No models in this file.")) + (
+            f'<p class="card-note">{h(promptfoo["set"])} set, {_run_link(promptfoo, promptfoo["when"])}</p>')
+    return _card("Models · pass rate",
+                 f'<div class="eval-models"><section><h3>GetJoBot tool choice</h3>{tool_body}</section>'
+                 f'<section><h3>promptfoo scoring cases</h3>{pf_body}</section></div>', cls="card-wide")
+
+
+def _evals_dashboard(settings: Settings) -> str:
+    scoring = evals.scoring_runs(settings.getjo_repo)
+    tools = evals.tool_choice(settings.getjobot_evals)
+    return (f'<div class="tiles eval-tiles">{_evals_tiles(scoring, tools)}</div><div class="eval-dash">'
+            + _evals_trend(scoring) + _evals_confusion(scoring)
+            + _evals_models(evals.promptfoo_latest(settings.getjo_repo), tools) + "</div>")
+
+
 def _eval_groups(evals_list: list[dict], group: str) -> list[tuple[str, list[dict]]]:
     """Evals under their first dimension or the first place they run (getjo lists the main one first;
     the rest show as tags), so each card appears once. Gaps go last within a group."""
@@ -4454,12 +4575,12 @@ def _eval_groups(evals_list: list[dict], group: str) -> list[tuple[str, list[dic
 
 def evals_page(settings: Settings, conn: sqlite3.Connection, today: str,
                query: dict[str, list[str]]) -> tuple[str, str, str]:
-    """/evals: how evals fit together, then one card per eval in getjo's catalogue grouped by dimension
-    or by where it runs; ?eval=ID shows that eval's history instead."""
+    """/evals: the headline numbers and three charts, then one card per eval in getjo's catalogue grouped
+    by dimension or by where it runs; ?eval=ID shows that eval's history instead."""
     data = evals.overview(settings.getjo_repo)
     catalog = data["catalog"]
     if catalog["state"] != "ok":
-        return "Evals", "getjo's evaluations", _evals_header() + _evals_empty(settings, catalog)
+        return "Evals", "getjo's evaluations", _evals_dashboard(settings) + _evals_empty(settings, catalog) + _evals_header()
     wanted = (query.get("eval") or [""])[0]
     if wanted:
         entry = next((e for e in data["evals"] if e["id"] == wanted), None)
@@ -4471,19 +4592,16 @@ def evals_page(settings: Settings, conn: sqlite3.Connection, today: str,
     switch = _switch("Group evals", [(evals_url(group=g if g != "dimension" else ""), label, g == group)
                                      for g, label in EVAL_GROUPS])
     counts = {s: sum(e["status"] == s for e in data["evals"]) for s in evals.STATUSES}
-    tiles = (_tile("Evals", str(len(data["evals"])), f"<small>{counts['built']} built · {counts['partial']} partial · "
-                                                    f"{counts['gap']} gaps</small>")
-             + _tile("Runs saved", str(len(data["files"])), "<small>results files in getjo's evals/results</small>")
-             + _tile("Last run", data["files"][-1]["when"] if data["files"] else "–",
-                     f"<small>{h(data['files'][-1]['name'])}</small>" if data["files"] else
-                     "<small>no runs yet: python -m evals.run --ci</small>"))
+    last = f" · last run {data['files'][-1]['when']}" if data["files"] else ""
+    facts = (f'<p class="muted">{len(data["evals"])} evals: {counts["built"]} built, {counts["partial"]} partial, '
+             f'{counts["gap"]} gaps · {len(data["files"])} results files{h(last)}</p>')
     sections = "".join(
         f'<section class="eval-group"><h2 class="eval-group-title">{h(name)} <span class="count">{len(items)}</span></h2>'
         f'<div class="eval-grid">{"".join(_eval_card(e) for e in items)}</div></section>'
         for name, items in _eval_groups(data["evals"], group))
     return ("Evals", f"getjo's evaluations · {today}",
-            _evals_header() + f'<div class="tiles">{tiles}</div>'
-            + f'<div class="eval-toolbar">{switch}</div>' + sections)
+            _evals_dashboard(settings) + f'<div class="eval-toolbar">{facts}{switch}</div>' + sections
+            + _evals_header())
 
 
 def _eval_history(entry: dict) -> str:
