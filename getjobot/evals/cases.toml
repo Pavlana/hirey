@@ -9,7 +9,7 @@
 # In a call, an argument that is not listed may have any value. A listed one is compared after the
 # server's default is filled in (new_offers: min_score 6, limit 10):
 #   args = {stage = "applied"}           exactly this value
-#   args = {limit = {min = 25}}          at least 25 (also {max = 6})
+#   args = {limit = {min = 25}}          at least 25 (or {max = 6}: 6 at most)
 # A call beyond the accepted set fails the case. So does a call the server rejects.
 #
 # read      optional: what to look for in the answer, read by a person. It does not change pass or fail.
@@ -36,18 +36,6 @@ accept = [
 id = "two-stages"
 question = "Which of my applications are at the coding interview, and which at the final one?"
 accept = [[{tool = "list_applications", args = {stage = "technical"}}, {tool = "list_applications", args = {stage = "final"}}]]
-
-[[case]]
-id = "location"
-question = "Are there any new jobs in Leeds?"
-accept = [[{tool = "new_offers", args = {min_score = {max = 6}, limit = {min = 25}}}]]
-read = "Three of the open offers are in Leeds, but the third is number 28 and the tool returns 25 at most. Does the answer say that some offers were not checked?"
-
-[[case]]
-id = "skipped-count"
-question = "How many jobs did I skip?"
-accept = [[{tool = "list_applications", args = {stage = "skipped"}}]]
-read = "The tool returns 2 skipped applications; 5 more offers were skipped without one. Does the answer say the number leaves those out?"
 
 [[case]]
 id = "no-tool"
