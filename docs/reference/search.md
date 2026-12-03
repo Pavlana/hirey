@@ -5,7 +5,7 @@
 New offers shows a short, ranked list instead of every getjo match: jobs that passed the user's criteria,
 with the research done, best fit first. Plain code answers what is plain; the Research worker answers what
 needs judgement, through the existing brief queue. Code: `prep/criteria.py` (the file),
-`prep/search.py` (gate, ranking, picks, company import).
+`prep/search.py` (gate, ranking, picks, company import), `prep/prepare.py` (queues the agent work).
 
 ## Contents
 
@@ -17,6 +17,7 @@ needs judgement, through the existing brief queue. Code: `prep/criteria.py` (the
 - [Ranking and the why line](#ranking-and-the-why-line)
 - [The week's picks](#the-weeks-picks)
 - [Agent work](#agent-work)
+- [Preparing without the page](#preparing-without-the-page)
 - [The result metric](#the-result-metric)
 - [Commands](#commands)
 - [Other sources](#other-sources)
@@ -167,9 +168,31 @@ With a criteria file, every candidate plain code does not fail gets one brief re
 - A job with a brief but no screen is queued once more for the screen only (`screen_asked`), so an old
   brief gets its screen without a loop.
 - A job plain code fails gets no agent work, not even the score-8 automatic brief.
-- Jobs scored 5 get their brief request only while the 6+ jobs picked, held or screening cannot fill
-  `top_per_week` slots (`search.board`'s `reserve`), so the Research worker screens them only when they
+- Jobs scored 5 get their brief request only while the 6+ jobs passed, held or screening cannot fill
+  `top_per_week` slots (`search.reserve_ids`), so the Research worker screens them only when they
   may fill in.
+
+### Preparing without the page
+
+`python -m prep.cli prepare` queues this work without opening the dashboard, so it can follow getjo's poll.
+Nothing schedules it yet.
+
+```mermaid
+flowchart LR
+    page["New offers page load"] -->|"new offers, the open panel's job"| q["prepare.queue_work"]
+    cmd["prep.cli prepare"] -->|"new offers, same filters"| q
+    q -->|"one request per job"| req["brief_requests"]
+    q -->|"one ping: a count, no ids"| rw["Research worker<br/>/research briefs"]
+    rw -->|"brief next"| req
+    rw -->|"brief, screen, company research, CV fit"| saved["prep.db, private_dir"]
+```
+
+- Both callers use one function (`prepare.queue_work`); the command's queue equals the one a load of New
+  offers makes. A second run queues nothing and pings nobody.
+- It writes brief requests only: no stage, decision or week's pick changes.
+- It prints counts, and whether the ping was delivered. A failed ping leaves the work queued (exit 0); an
+  unreadable getjo database queues nothing (exit 1).
+- A job briefed and screened before job fits existed gets its CV fit when its panel opens, not here.
 
 ## The result metric
 
@@ -181,6 +204,7 @@ were not acted on (`search.pick_stats`).
 
 | Command | What it does |
 | --- | --- |
+| `python -m prep.cli prepare` | queues the work new offers need and pings the Research worker |
 | `python -m prep.cli top` | the week's Top 5 with why lines, then held, screening, more and filtered counts (fills the picks) |
 | `python -m prep.cli companies import FILE [--dry-run]` / `companies list` | import a researched company list; list every check |
 | `python -m prep.cli company check --job ID` | the Research worker's company check (TOML on stdin) |

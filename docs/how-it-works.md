@@ -97,6 +97,7 @@ flowchart TD
 | Learn | tracks, chapters, cards; notes files; explainers | `prep/learn.py`, `prep/learnnotes.py`, `prep/explainers.py` |
 | Evals reader | getjo's eval catalogue and results files, read only | `prep/evals.py` |
 | Search gate | criteria file, gate, ranking, Top 5 picks | `prep/criteria.py`, `prep/search.py` |
+| Prepare step | queues the agent work new offers need, from the page or a command | `prep/prepare.py` |
 | GetJoBot | read-only MCP server over prep.db and jobs.db; agent loop; Telegram bot for the user's chat | `getjobot/` |
 | Pipeline stats | application numbers | `prep/stats.py`, `prep/charts.py` |
 | Markdown | safe, escaped Markdown subset | `prep/md.py` |
@@ -183,11 +184,13 @@ flowchart TD
     next -->|"cannot do it"| block["research block or brief block<br/>reason shown in Workers"]
     save --> done["The job's panel<br/>recommendation, red flags, questions, brief"]
     open["Opening a job's panel"] -->|"once, when missing"| q
+    prep["New offers page or prep.cli prepare"] -->|"new offers, once"| q
 ```
 
 - Work is queued by opening a job's panel (a job offer: brief, screen, company check and research and its
   CV fit with a recommendation, keyed by the job id; an application: research and CV fit), by Interested
-  (only what the offer did not already have) and by the panel's buttons (Tailor CV, Redo, AI check). One
+  (only what the offer did not already have), by a load of New offers or
+  [`prep.cli prepare`](reference/search.md#preparing-without-the-page) for new offers, and by the panel's buttons (Tailor CV, Redo, AI check). One
   open request per application and kind; nothing is queued twice for the same company or job.
 - The router is plain code: research-route work goes to the Research worker when one is set, else to
   the Applications Assistant.

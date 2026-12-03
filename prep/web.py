@@ -41,7 +41,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 
 from prep import (assistant, charts, criteria, cvcheck, cvedit, cveval, cvfile, cvpdf, db, evals, explainers, getjo,
-                  learn, learnnotes, research, stats, tailorplan, workers)
+                  learn, learnnotes, prepare, research, stats, tailorplan, workers)
 from prep.md import render_markdown
 from prep import decision as decision_
 from prep import search
@@ -2665,33 +2665,11 @@ def _research_on_open(settings: Settings, conn: sqlite3.Connection, r: dict) -> 
 
 def _queue_briefs(settings: Settings, conn: sqlite3.Connection, found: dict, opened: list[str],
                   reserve: list[str] = ()) -> dict:
-    """Queue job briefs the agent has not been asked for: every new offer scored at least
-    brief_auto_min_score (in the background), and the job of an open panel (`opened`: an untracked offer, or
-    an open application's getjo job), once ever. With a
-    criteria file (Top 5), every new offer plain code does not fail instead, the screen and company check
-    with the brief (db.queue_screens), and none for a job it fails; `reserve` (search.board's: jobs scored
-    getjo.READ_FLOOR that could fill the Top 5 when too few 6+ jobs can) get theirs the same way.
-    Pings the Applications Assistant once when any were added. Returns {job id: brief…} plus "open" (the
-    job ids with a brief request open)."""
+    """Queue the agent work the page's offers and the open panel's job (`opened`) need (prepare.queue_work); the
+    ping runs in the background. Returns {job id: brief…} plus "open" (the job ids with a brief request open)."""
     crit = None if found["error"] else _criteria(settings)
-    new = found["new"] if not found["error"] else []
-    if crit is not None:  # Top 5: no agent work on a job plain code already fails (Staff, Manchester, ...)
-        checks = db.company_checks(conn)
-        new = [j for j in new if not search.plain_fail(j, checks.get(db.company_slug(j["company"] or "")), crit)]
-    wanted = [j["id"] for j in new if (j["score"] or 0) >= settings.brief_auto_min_score]
-    wanted += opened
-    added = db.queue_missing_briefs(conn, wanted)
-    for job_id in opened:  # an offer whose brief was written before job fits: its CV fit, once
-        if job_id not in added and db.find_by_job(conn, job_id) is None and db.queue_job_fit(conn, job_id):
-            added.append(job_id)
-    if crit is not None:  # ... and every other candidate gets its brief, screen and company check
-        added += [j for j in db.queue_screens(conn, [j["id"] for j in new] + list(reserve)) if j not in added]
-    if added:
-        log.info("%d job brief(s) queued", len(added))
-        seq = assistant.pick(settings, conn, "research")
-        if seq:
-            db.assign_briefs(conn, added, seq)
-        assistant.notify_briefs_in_background(settings, len(added), seq)
+    prepare.queue_work(settings, conn, [] if found["error"] else found["new"], opened, list(reserve), crit,
+                       assistant.notify_briefs_in_background)
     return {**db.job_briefs(conn), "open": {r["getjo_job_id"] for r in db.open_briefs(conn)}}
 
 

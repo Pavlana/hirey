@@ -78,6 +78,7 @@
     python -m prep.cli company set NAME --interviews yes|no|unknown   (the user's call on a held company)
     python -m prep.cli companies import FILE [--dry-run] | list   (a researched company list: JSON/JS or Markdown table)
     python -m prep.cli top                             (New offers' Top 5 this week: picks, held, screening; fills picks)
+    python -m prep.cli prepare                         (queues the work new offers need, pings the Research worker)
     python -m prep.cli research save --job ID [--file PATH]   (a company profile for a job not tracked yet; no tier)
     python -m prep.cli tracks list | add TITLE [--subtitle T] [--cover C] [--slug S]   (Learn tracks)
     python -m prep.cli cards add [--file PATH]   (a JSON card or list of cards on stdin; all or none)
@@ -105,7 +106,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from prep import (assistant, config, criteria, cvcheck, cvedit, cveval, cvfile, cvpdf, db, decision, explainers, getjo, learn,
-                  learnnotes, research, search, tailorplan)
+                  learnnotes, prepare, research, search, tailorplan)
 from prep.config import ConfigError, Settings, load_settings, worker_task, worker_tasks
 
 log = logging.getLogger("prep")
@@ -2651,6 +2652,28 @@ def cmd_top(args: argparse.Namespace, settings: Settings, conn: sqlite3.Connecti
     return 0
 
 
+def cmd_prepare(args: argparse.Namespace, settings: Settings, conn: sqlite3.Connection) -> int:
+    """Queue the brief, screen, company research and CV fit of new offers, as the dashboard does on page load, and
+    ping whoever handles briefs. Counts only, so a scheduled run logs nothing private."""
+    sent = 0
+
+    def ping(settings: Settings, count: int, seq: int | None) -> None:
+        nonlocal sent
+        sent = assistant.notify_briefs(settings, count, seq)
+
+    try:
+        added = prepare.prepare(settings, conn, db.today_iso(), _criteria_or_none(settings), ping)
+    except (getjo.GetjoUnavailable, sqlite3.Error) as e:
+        print(f"error: nothing queued: {e}", file=sys.stderr)
+        return 1
+    waiting = len(db.open_briefs(conn))
+    print(f"Queued: {len(added)} job{'s' if len(added) != 1 else ''} · waiting in all: {waiting}")
+    if added:
+        who = assistant.target(settings, "brief")[1]
+        print(f"{who} pinged." if sent else f"{who} not pinged: the work stays queued.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m prep.cli", description="Hirey commands")
     parser.add_argument("-v", "--verbose", action="store_true", help="log progress to stdout")
@@ -3024,6 +3047,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("top", help="New offers' Top 5 this week (fills the week's picks like the dashboard)")
     p.set_defaults(func=cmd_top)
+
+    p = sub.add_parser("prepare", help="queue the brief, screen, company research and CV fit of new getjo offers, as "
+                                       "the dashboard does on page load, and ping the Research worker")
+    p.set_defaults(func=cmd_prepare)
 
     p = sub.add_parser("tracks", help="Learn tracks: list (done / total, percent) or add")
     lsub = p.add_subparsers(dest="tracks_cmd", required=True)

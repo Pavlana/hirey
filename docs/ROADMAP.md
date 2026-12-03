@@ -123,6 +123,7 @@ read-only MCP server over `prep.db` and getjo's `jobs.db`. Built in steps, the s
 - `agent.py`: a hand-written agent loop in the terminal, at most 6 rounds, no agent framework.
 - `telegram.py` and `bot.py`: a Telegram bot for the user's own chat over the agent loop and its two tools, by
   long polling.
+- `prep.cli prepare`: the agent work new offers need is queued without opening the dashboard.
 - Later steps: a tool-choice eval, the Top 5 not sent before, research requests with a confirm button.
 
 Acceptance of the server step:
@@ -142,6 +143,11 @@ Acceptance of the Telegram bot step:
 - A message from anyone else, or in a group, gets no reply and costs no Claude call.
 - A failure gives a short reply or a log line and the bot goes on; a wrong token or a second poller stops it.
 - Logs never hold a message, the chat id or the token; tests use no network.
+
+Acceptance of the prepare step:
+- `prep.cli prepare` queues the same brief requests as a load of New offers and pings the Research worker once.
+- A second run queues nothing and pings nobody; no stage, decision or week's pick changes.
+- A failed ping keeps the work queued; a missing getjo database queues nothing and exits 1.
 
 ## Built outside the phases
 

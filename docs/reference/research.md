@@ -220,15 +220,15 @@ also `cancelled` (Stop) and `blocked`.
 
 Who asks:
 
-- The Applications page queues one for each new offer scored at least `brief_auto_min_score` (8)
+- The Applications page and `prep.cli prepare` ([search.md](search.md#preparing-without-the-page)) queue one for each new offer scored at least `brief_auto_min_score` (8)
   that has neither a brief nor a request (`db.queue_missing_briefs`).
 - An untracked offer queues one the first time its panel is opened.
 - The Write brief / Redo brief button posts `/offers/brief` (`db.queue_brief`).
 - `/research` writes the brief of a tracked job during company research.
 - `/ask` writes one when asked ("key facts").
 
-When the page queued any, it sends `/research briefs` once to whoever handles research (a count, no
-ids; `assistant.notify_briefs_in_background`).
+When the page or `prepare` queued any, it sends `/research briefs` once to whoever handles research (a
+count, no ids; `assistant.notify_briefs`, in the background for the page).
 
 ### Commands
 
